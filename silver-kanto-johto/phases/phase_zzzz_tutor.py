@@ -13,6 +13,8 @@
      グレンの 研究所 ゆびをふる・デパート3F カウンター・ものまねむすめ ものまね・屋上の 女の子 れいとうビーム／いわなだれ／
      トライアタック（もらった 分だけ）。もとの スクリプトの はじめ 4バイトを farsjump に。
    ・おつきみやま 1F (5,32) の ボール（第128弾。赤の わざマシン12）：拾うと みずでっぽうを 教える（KT_WaterGunBall）。
+   ・カントーの わざマシンの ボール 20こ（第131弾）：銀と 赤で 中身が ちがう ものは 赤の わざを 教える（KT_TMBall。
+     FindItemInBallScript の はじめ 4バイトを farsjump に。マップと 道具で 表を 引く。いいえ・やめたら ボールは のこる）。
    ・わざ教えの 本体：クリスタルの MoveTutor・CheckCanLearnMoveTutorMove を 移した もの（callasm。wScriptVar ＝ わざ番号、
      教えたら 0・やめたら $FF）。predef CanLearnTMHMMove（表 $02:$4B85）を 包んで、wScriptVar と わざが 同じ ときだけ
      赤の 表で 答える（わざマシンを 使う ときは もとのまま）。本体 $FC:$4000〜。"""
@@ -28,6 +30,15 @@ CELADON_HIDE = 0xBAE      # タマムシの 案内の 人を かくす
 PREDEF_CANLEARN = 0x8B85  # predef の 表の CanLearnTMHMMove（$04:$59BF）
 GUIDE_SPRITE = 72
 TM12_BALL_FLAG = 0x805    # おつきみやま 1F (5,32) の ボール（第128弾）
+# 第131弾：カントーの わざマシンの ボール（銀と 赤で 同じ 番号の 中身が ちがう 20こ）：(マップ, 銀の 道具, 赤の わざ)
+TM_BALLS = [((7, 12), 0xC2, 'WHIRLWIND'), ((7, 13), 0xDE, 'TELEPORT'), ((7, 15), 0xED, 'THUNDER_WAVE'),
+            ((7, 16), 0xD2, 'SEISMIC_TOSS'), ((17, 3), 0xD3, 'RAGE'), ((18, 2), 0xCF, 'PAY_DAY'),
+            ((26, 20), 0xC6, 'HORN_DRILL'), ((26, 21), 0xC9, 'DOUBLE_EDGE'), ((26, 22), 0xC0, 'RAZOR_WIND'),
+            ((26, 27), 0xC8, 'TAKE_DOWN'), ((26, 29), 0xC1, 'SWORDS_DANCE'), ((26, 37), 0xBF, 'MEGA_PUNCH'),
+            ((26, 46), 0xC7, 'BODY_SLAM'), ((26, 60), 0xE1, 'REFLECT'), ((26, 66), 0xEB, 'SKY_ATTACK'),
+            ((26, 67), 0xD0, 'SUBMISSION'), ((26, 67), 0xC4, 'MEGA_KICK'), ((26, 68), 0xEF, 'EXPLOSION'),
+            ((26, 88), 0xE5, 'EGG_BOMB'), ((26, 90), 0xE8, 'SKULL_BASH')]
+FIND_BALL = (0x04, 0x64F5)    # FindItemInBallScript：callasm .TryReceiveItem（$04:$6541）/ iffalse …
 PASS = {0x00, 0x01, 0x03, 0x04, 0x10, 0x12, 0x14, 0x18, 0x1c, 0x48, 0x49, 0x4a, 0x4b, 0x4c}
 KIT = os.path.join(H, 'build', 'kit')
 # (グループ, マップ, リーダー, バッジの エンジンフラグ, わざ, わざの 名前, 写しの バンク, 足す 案内の 人)
@@ -270,9 +281,11 @@ def apply(rom, ctx):
         if gy['addpos']: S.append('\tdw KT_CeladonCallback')
     for ni in range(len(NPCS)): S.append('\tdw KT_Npc_%d' % ni)
     S.append('\tdw KT_WaterGunBall')                                   # 第128弾：おつきみやま 1F の ボール
+    S.append('\tdw KT_TMBall')                                         # 第131弾：カントーの わざマシンの ボール
     S.append('SECTION "kt", ROMX[$4100], BANK[$%02X]' % CODE_BANK)
     S.append(open(os.path.join(H, 'src', 'kantotutor.inc'), encoding='utf-8').read())
     allmv = [g[4] for g in GYMS] + [m for _, t in NPCS for _, m, _ in t] + ['WATER_GUN']
+    allmv += [m for _, _, m in TM_BALLS if m not in allmv]
     S.append('KT_RedTable:')
     for k, m in enumerate(allmv): S.append('\tdb %s\n\tdw KT_RedList_%d' % (m, k))
     S.append('\tdb 0')
@@ -362,6 +375,56 @@ def apply(rom, ctx):
     S.append('KT_WG_find:\n%s' % txt('<P>は　わざマシンを　みつけた！<PARA>なかには　みずでっぽうが<L>はいっている！<PARA>'
                                        'みずでっぽうを<L>おぼえさせますか？'))
     S.append('KT_WG_keep:\n%s' % txt('<P>は　わざマシンを<L>そのまま　のこしておいた'))
+    # 第131弾：カントーの わざマシンの ボール（FindItemInBallScript の はじめ 4バイトから くる）。
+    # マップと ボールの 道具が 表に あれば 赤の わざを 教える（いいえ・やめたら ボールは のこる）。なければ 元の 処理へ。
+    S.append('KT_TMBall:')
+    S.append('\tcallasm KT_TMLookup\n\tiftrue .tm')
+    S.append('\tdb callasm_command, $%02X\n\tdw $%04X' % (FIND_BALL[0], 0x6541))
+    S.append('\tdb farsjump_command, $%02X\n\tdw $%04X' % (FIND_BALL[0], FIND_BALL[1] + 4))
+    S.append('.tm\n\topentext\n\twritetext KT_TM_find\n\tyesorno\n\tiffalse .no')
+    S.append('\tcallasm KT_TMLookup\n\tcallasm KT_MoveTutor\n\tifequal 0, .ok')
+    S.append('.no\n\twritetext KT_WG_keep\n\twaitbutton\n\tclosetext\n\tend')
+    S.append('.ok\n\tclosetext\n\tdisappear LAST_TALKED\n\tend')
+    S.append('''KT_TMLookup:
+	ld a, [wMapGroup]
+	ld b, a
+	ld a, [wMapNumber]
+	ld c, a
+	ld a, [wItemBallItemID]
+	ld d, a
+	ld hl, KT_TMTable
+.lp
+	ld a, [hli]
+	and a
+	jr z, .none
+	cp b
+	jr nz, .s3
+	ld a, [hli]
+	cp c
+	jr nz, .s2
+	ld a, [hli]
+	cp d
+	jr nz, .s1
+	ld a, [hl]
+	ld [wScriptVar], a
+	ld [wNamedObjectIndex], a
+	jp J_GetMoveName
+.s3
+	inc hl
+.s2
+	inc hl
+.s1
+	inc hl
+	jr .lp
+.none
+	xor a
+	ld [wScriptVar], a
+	ret''')
+    S.append('KT_TMTable:')
+    for (gm, it, mv) in TM_BALLS: S.append('\tdb %d, %d, $%02X, %s' % (gm[0], gm[1], it, mv))
+    S.append('\tdb 0')
+    S.append('KT_TM_find:\n\tdb $00, $52, "は　わざマシンを　みつけた！", $51, "なかには　", $50, $01\n\tdw wStringBuffer1\n'
+             '\tdb $00, "が", $4f, "はいっている！", $51, $50, $01\n\tdw wStringBuffer1\n\tdb $00, "を", $4f, "おぼえさせますか？", $57')
     asmpatch.overlay(rom, '\n'.join(S) + '\n', inc=[os.path.join(KIT, 'pokegold'), KIT], cwd=KIT)
 
     # ---- 表を 読む
@@ -407,6 +470,10 @@ def apply(rom, ctx):
         rom[q:q + 4] = bytes([0x04, CODE_BANK, na & 0xFF, na >> 8])
         log.append('$%02X:$%04X %s → $%02X:$%04X' % (ob, oa, '・'.join(x[2] for x in teach), CODE_BANK, na))
     ctx['kt_watergun'] = nxt()
+    tmb = nxt(); fb, fa = FIND_BALL
+    assert rom[fo(fb, fa):fo(fb, fa) + 7] == bytes([0x0E, 0x04, 0x41, 0x65, 0x08, 0x0A, 0x65])
+    rom[fo(fb, fa):fo(fb, fa) + 4] = bytes([0x04, CODE_BANK, tmb & 0xFF, tmb >> 8])
+    log.append('カントーの わざマシンの ボール %d こ → $%02X:$%04X（FindItemInBallScript $%02X:$%04X）' % (len(TM_BALLS), CODE_BANK, tmb, fb, fa))
     log.append('おつきみやま 1F の みずでっぽうの ボール → $%02X:$%04X' % (CODE_BANK, ctx['kt_watergun']))
     log.append('CanLearnTMHMMove の predef → $%02X:$%04X（赤の 表 %s）' % (CODE_BANK, wrap,
                {m: len(learners[m]) for m in allmv}))
