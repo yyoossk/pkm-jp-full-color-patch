@@ -84,7 +84,7 @@ def gym_statues(g, log, f):
     for m in re.finditer(rb'\x34(.)\x00\x09(..)\x0c\x27\x00\x43(..)\x01\x0c\x28\x00', G_, re.S):
         b = m.start() // 0x4000
         if b >= 0x80 and m.group(1)[0] in BADGES: hits.append(m.start())
-    assert sorted(G_[h + 1] for h in hits) == list(BADGES), [hex(G_[h + 1]) for h in hits]
+    assert sorted(set(G_[h + 1] for h in hits)) == list(BADGES), [hex(G_[h + 1]) for h in hits]   # （同じ ジムの 像が 2か所の ことも ある）
     head = bytes([0x01, 0xA8, 0xCF, 0x00, 0x7F]) + enc('にんてい　') + bytes([0x5D]) + enc('！<LINE>')   # <STRBUF4>　にんてい　{5D}！
     t1 = f.put(head + bytes([GREEN, 0x57])); t2 = f.put(head + bytes([GREEN, 0x7F, 0x52, 0x57]))
     k = {}
@@ -99,23 +99,31 @@ def gym_statues(g, log, f):
 
 
 def fossils(g, log):
-    n = 0
-    for a in (0x46D2, 0x46B1):
-        o = fo(0x9D, a); assert g[o] == 0x0E
-        cb, ca = g[o + 1], g[o + 2] | g[o + 3] << 8; r = fo(cb, ca)
-        assert g[r] == 0x3E and g[r + 1] in (0x8D, 0x8E) and g[r + 2:r + 5] == b'\xea\xfe\xcf', g[r:r + 5].hex(' ')
+    # 博物館 1階の 化石の 看板：callasm の 先（3e 8d/8e ea fe cf で 始まる）を さがす（マップの バンクは 組むたびに かわる）
+    G_ = bytes(g); n = 0
+    for kind in (0x8E, 0x8D):
+        rs = [m.start() for m in re.finditer(bytes([0x3E, kind, 0xEA, 0xFE, 0xCF]), G_) if m.start() >= 0x80 * 0x4000]
+        assert len(rs) == 1, (hex(kind), [hex(x) for x in rs]); r = rs[0]; cb, ca = r // 0x4000, 0x4000 + r % 0x4000
+        cs = [m.start() for m in re.finditer(re.escape(bytes([0x0E, cb]) + w16(ca)), G_)]
+        assert len(cs) == 1, (hex(cb), hex(ca), cs); o = cs[0]
         s = Free(g, cb).put(bytes([0xCD]) + w16(REFRESH_SCREEN) + bytes([0xC3]) + w16(ca))
         g[o + 2:o + 4] = w16(s); n += 1
-        log.append('第128弾 4 化石の 看板 9D:%04X → %02X:%04X（RefreshScreen → %04X）' % (a, cb, s, ca))
+        log.append('第128弾 4 化石の 看板 %02X:%04X → %02X:%04X（RefreshScreen → %04X）' % (o // 0x4000, 0x4000 + o % 0x4000, cb, s, ca))
     assert n == 2
 
 
 def nidoran_face(g, log):
-    o = fo(0xAE, 0x408D); expect(g, o, 'e3 09 08 06 00 ff ff 90 00 07 40')
-    expect(g, fo(0xAE, 0x4007), '47 4c 11 40 83 20 00 53 49 90')
-    s = Free(g, 0xAE).put(bytes([0x6A, 0x03]) + w16(0x4007))
+    # 第131弾から MOD 側（p131_misc）で ニドランにも faceplayer が 入る（スクリプトの 頭が farsjump → faceplayer）
+    G_ = bytes(g); hs = [m.start() for m in re.finditer(bytes.fromhex('e3 09 08 06 00 ff ff 90 00'), G_)]
+    assert len(hs) == 1, hs; o = hs[0]; b = o // 0x4000
+    p = fo(b, g[o + 9] | g[o + 10] << 8)
+    if g[p] == 0x04:
+        q = fo(g[p + 1], g[p + 2] | g[p + 3] << 8); assert g[q] == 0x6A, g[q:q + 4].hex(' ')
+        log.append('第128弾 5 ニドラン：faceplayer は MOD 側（%02X:%04X）' % (g[p + 1], g[p + 2] | g[p + 3] << 8)); return
+    assert g[p:p + 2] == b'\x47\x4c', g[p:p + 6].hex(' ')
+    s = Free(g, b).put(bytes([0x6A, 0x03]) + w16(0x4000 + p % 0x4000))
     g[o + 9:o + 11] = w16(s)
-    log.append('第128弾 5 ニドラン：faceplayer（AE:%04X）' % s)
+    log.append('第128弾 5 ニドラン：faceplayer（%02X:%04X）' % (b, s))
 
 
 def givepoke_box_item(g, log, f):

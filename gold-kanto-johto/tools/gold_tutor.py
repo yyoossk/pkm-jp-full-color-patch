@@ -60,6 +60,22 @@ OP = dict(scall=0x00, sjump=0x03, ifequal=0x06, iffalse=0x08, iftrue=0x09, calla
           turnobject=0x75, endcallback=0x8F, end=0x90, disappear=0x6D)
 # 第128弾：おつきみ山 1F の (5,32) の ボール（赤の わざマシン12 みずでっぽう）。ひろうと みずでっぽうを 教える
 MTMOON_BALL = ('G26_037', (5, 32), 'WATER_GUN', 0x805)
+# 第131弾：カントーの わざマシンの ボールで、赤と 同じ 番号の 中身が ちがう 20こ → 赤の わざを 教える（みずでっぽうと 同じ 形）。
+#   MOD の（グループ, 番号）、ボールの 位置、赤の わざ、名前。マップ名は MAPNAME（gold_full が cm から 入れる）で 引く
+TM_BALLS = [
+    ((7, 12), (57, 3), 'WHIRLWIND', 'ふきとばし'), ((7, 13), (10, 15), 'TELEPORT', 'テレポート'),
+    ((7, 15), (10, 5), 'THUNDER_WAVE', 'でんじは'), ((7, 16), (22, 2), 'SEISMIC_TOSS', 'ちきゅうなげ'),
+    ((17, 3), (18, 5), 'RAGE', 'いかり'), ((18, 2), (14, 35), 'PAY_DAY', 'ネコにこばん'),
+    ((26, 22), (6, 12), 'HORN_DRILL', 'つのドリル'), ((26, 23), (26, 17), 'DOUBLE_EDGE', 'すてみタックル'),
+    ((26, 24), (9, 4), 'RAZOR_WIND', 'かまいたち'), ((26, 29), (2, 13), 'TAKE_DOWN', 'とっしん'),
+    ((26, 31), (24, 11), 'SWORDS_DANCE', 'つるぎのまい'), ((26, 39), (29, 5), 'MEGA_PUNCH', 'メガトンパンチ'),
+    ((26, 48), (12, 15), 'BODY_SLAM', 'のしかかり'), ((26, 62), (20, 32), 'REFLECT', 'リフレクター'),
+    ((26, 68), (11, 0), 'SKY_ATTACK', 'ゴッドバード'), ((26, 69), (27, 5), 'SUBMISSION', 'じごくぐるま'),
+    ((26, 69), (9, 11), 'MEGA_KICK', 'メガトンキック'), ((26, 70), (7, 7), 'EXPLOSION', 'だいばくはつ'),
+    ((26, 90), (15, 12), 'EGG_BOMB', 'タマゴばくだん'), ((26, 92), (19, 7), 'SKULL_BASH', 'ロケットずつき'),
+]
+MAPNAME = {}
+TM_BALL_DONE = []
 
 
 def consts(path):
@@ -93,7 +109,10 @@ def red_learners(move):
 def all_moves():
     L = [g[3] for g in GYMS]
     for _, _, teach, _ in NPCS: L += [t[1] for t in teach]
-    return L + [MTMOON_BALL[2]]                # 第128弾（さいごに 足す：ほかの わざの 表の 順は かわらない）
+    L = L + [MTMOON_BALL[2]]                   # 第128弾（さいごに 足す：ほかの わざの 表の 順は かわらない）
+    for b in TM_BALLS:                         # 第131弾
+        if b[2] not in L: L.append(b[2])
+    return L
 
 
 def asm_bytes(addr, moves, tables):
@@ -272,29 +291,47 @@ def install(E, g, log):
                 cname, pos, '/'.join(t[1] for t in tc), ' '.join('%03X' % t[0] for t in tc), gb, a, len(data)))
         c2g.EXTRA_TUTOR[cname] = f
     # 第128弾：おつきみ山 1F の ボール → ひろうと みずでっぽうを 教える（教えたら きえる、いいえ なら のこる）
-    cname, pos, mvn, mflag = MTMOON_BALL
-    def fb(E_, gb, alloc, grom, coords, objs, cbs, cname=cname, pos=pos, mvn=mvn, mflag=mflag):
+    # 第131弾：カントーの わざマシンの ボール 20こも 同じ 形（ボールの フラグは ボールの もの）
+    NBF = [0x4000 + len(code) + 16]
+    def ball(gb, alloc, grom, objs, cname, pos, mvn, mname, fl=None):
         gi = [i for i, ob in enumerate(objs) if (ob[2] - 4, ob[1] - 4) == pos]
         assert len(gi) == 1, (cname, pos, gi); ob = objs[gi[0]]
-        fl = X.event(mflag, cname)
-        assert ob[0] == 0x54 and ob[7] & 0x0F == 1 and (ob[11] | ob[12] << 8) == fl, ob.hex(' ')
+        if fl is None: fl = ob[11] | ob[12] << 8
+        assert ob[0] == 0x54 and ob[7] & 0x0F == 1 and (ob[11] | ob[12] << 8) == fl and fl != 0xFFFF, ob.hex(' ')
         def build(base):
             s_ = S(base)
             s_.L('wg'); s_.op('opentext'); s_.op('writetext', 'find'); s_.op('yesorno'); s_.op('iffalse', 'no')
             s_.tutor(MV[mvn], nb, sym, 'ok')
             s_.L('no'); s_.op('writetext', 'keep'); s_.op('waitbutton'); s_.op('closetext'); s_.op('end')
             s_.L('ok'); s_.op('closetext'); s_.op('setevent', (fl,)); s_.op('disappear', 0xFE); s_.op('end')
-            s_.L('find'); s_.raw(T('<PLAYER>は　わざマシンを　みつけた！<PARA>なかには　みずでっぽうが<LINE>はいっている！<PARA>'
-                                   'みずでっぽうを<LINE>おぼえさせますか？'))
+            s_.L('find'); s_.raw(T('<PLAYER>は　わざマシンを　みつけた！<PARA>なかには　%sが<LINE>はいっている！<PARA>'
+                                   '%sを<LINE>おぼえさせますか？' % (mname, mname)))
             s_.L('keep'); s_.raw(T('<PLAYER>は　わざマシンを<LINE>そのまま　のこしておいた'))
             return s_
-        n = len(build(0x4000).done()); a = alloc(n, gb); sc = build(a); data = sc.done()
-        grom[fo(gb, a):fo(gb, a) + len(data)] = data
-        ob[7] = ob[7] & 0xF0; ob[9:11] = sc.lab['wg'].to_bytes(2, 'little')
+        # 本体は 教え技の バンク（nb）に 置き、マップの バンクには farsjump（4バイト）だけ（バンクが あふれない ように）
+        a = NBF[0]; sc = build(a); data = sc.done(); assert a + len(data) <= 0x8000
+        o_ = fo(nb, a); assert not any(grom[o_:o_ + len(data)]); grom[o_:o_ + len(data)] = data; NBF[0] = a + len(data)
+        st = alloc(4, gb); grom[fo(gb, st):fo(gb, st) + 4] = bytes([0x04, nb]) + sc.lab['wg'].to_bytes(2, 'little')
+        ob[7] = ob[7] & 0xF0; ob[9:11] = st.to_bytes(2, 'little')
+        return fl, a, len(data)
+    cname, pos, mvn, mflag = MTMOON_BALL
+    def fb(E_, gb, alloc, grom, coords, objs, cbs, cname=cname, pos=pos, mvn=mvn, mflag=mflag):
+        fl, a, n = ball(gb, alloc, grom, objs, cname, pos, mvn, 'みずでっぽう', X.event(mflag, cname))
         log.append('第128弾 おつきみ山 1F %s の ボール：みずでっぽうを 教える（フラグ %03X）、スクリプト %02X:%04X（%d バイト）'
-                   % (pos, fl, gb, a, len(data)))
+                   % (pos, fl, nb, a, n))
     assert cname not in c2g.EXTRA_TUTOR
     c2g.EXTRA_TUTOR[cname] = fb
+    per = {}
+    for key, pos, mvn, mname in TM_BALLS: per.setdefault(MAPNAME[key], []).append((pos, mvn, mname))
+    for cname, lst in per.items():
+        prev = c2g.EXTRA_TUTOR.get(cname)
+        def fbs(E_, gb, alloc, grom, coords, objs, cbs, cname=cname, lst=lst, prev=prev):
+            if prev: prev(E_, gb, alloc, grom, coords, objs, cbs)
+            for pos, mvn, mname in lst:
+                fl, a, n = ball(gb, alloc, grom, objs, cname, pos, mvn, mname)
+                TM_BALL_DONE.append((cname, pos, mvn))
+                log.append('第131弾 わざマシンの ボール %s %s：%s（フラグ %03X）、スクリプト %02X:%04X（%d バイト）' % (cname, pos, mname, fl, nb, a, n))
+        c2g.EXTRA_TUTOR[cname] = fbs
     return nb
 
 

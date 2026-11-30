@@ -1,9 +1,9 @@
 ; 第127弾（金）：キットの trainer_sight.asm を 金の 住所に。
-; Phase 127: a trainer does not see the player through a wall or over a ledge.
-; (Route 9: the youngster above the ledge saw the player below it and walked onto the ledge.)
+; 第131弾（金）：キットの trainer_sight2.asm と 同じ ことを 金の 住所で（プールの 中（壁の タイル）に 立つ トレーナー
+;   ── ハナダジムの かいぱんやろう ── は、間の 壁の タイルで 止めない。段差は 今までどおり 止める）。
 ; FacingPlayerDistance_bc（金 00:384D、_CheckTrainerBattle だけが 使う）から farcall TSight:
 ;   as before (carry: facing the player, b = distance, c = direction), but no carry when a tile between the trainer and
-;   the player is a wall ($07) or a ledge ($A0-$A7).
+;   the player is a wall ($07, unless the trainer stands on a wall tile) or a ledge ($A0-$A7).
 
 DEF FacingPlayerDistance EQU $3855     ; 金（日本版）
 DEF GetCoordTile         EQU $2ADD     ; 金：GetCoordTileCollision（d, e ＝ マップの 座標 → a ＝ 当たり）
@@ -28,10 +28,21 @@ TSight::
 	ld l, a                           ; l = x, h = y
 	pop bc                            ; b = distance, c = direction
 	push bc
+	push bc
+	push hl
+	ld d, l
+	ld e, h
+	call GetCoordTile                 ; the trainer's own tile
+	pop hl
+	pop bc
+	cp $07
+	jr nz, .go
+	set 0, c                          ; bit 0: he stands on a wall tile (a gym pool): walls do not block
+.go
 	dec b                             ; the tiles between
 .loop
 	ld a, c
-	and a
+	and $fe
 	jr nz, .notdown
 	inc h
 	jr .step
@@ -56,10 +67,15 @@ TSight::
 	pop hl
 	pop bc
 	cp $07
+	jr nz, .notwall
+	bit 0, c
 	jr z, .blocked
+	jr .next
+.notwall
 	and $f8
 	cp $a0
 	jr z, .blocked
+.next
 	dec b
 	jr nz, .loop
 	pop bc                            ; b = distance, c = direction

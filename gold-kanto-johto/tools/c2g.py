@@ -47,7 +47,7 @@ EV_POOL = sorted((set(range(0x800)) - set(v for n, v in G['event'].items() if n.
 EV_EXTRA = {}
 # 第15弾の 土台の 外の フラグ（MOD の 弾ごと）：空きの うしろから 番号の 順に きめて おく（マップを 移す 順で 番号が かわらない ように、前の 版の セーブと あわせる）
 EV_HI = {}
-for _v in (0xA20, 0xA2C, 0xA2D): EV_HI[_v] = EV_POOL.pop()
+for _v in (0xA20, 0xA2C, 0xA2D, 0xA38): EV_HI[_v] = EV_POOL.pop()    # A38：第131弾 みさきのこやを 出た
 
 # 金に ない もの の かわり
 ENGINE_ALIAS = {'ENGINE_PLAYER_IS_FEMALE': 'ENGINE_UNUSED_STATUSFLAGS2_3', 'ENGINE_MOBILE_SYSTEM': 'ENGINE_UNUSED_STATUSFLAGS2_3'}   # 金に 女の子は いない（いつも 立たない フラグ）
@@ -270,9 +270,14 @@ def finish_maps(E, crom, grom, cmaps_by_name, gmaps):
             # wOverworldMapBlocks：クリスタル $C800 → 金 $C700（つながりの 書きこみ先と 窓）
             for k in (4, 10): c[k:k + 2] = (w(c, k) - 0x100).to_bytes(2, 'little')
             attr += c
-        aa = E.fill[gb]; E.fill[gb] += len(attr)
-        grom[gb * 0x4000 + aa - 0x4000:gb * 0x4000 + aa - 0x4000 + len(attr)] = attr
+        ab = gb                                      # 属性を 置く バンク（見出しの 1バイト目。スクリプトの バンクとは 別でも よい）
+        if E.fill[ab] + len(attr) > 0x8000:          # 第131弾：あふれた（バンクの 外に 書いて サファリ… ヤマブキで 止まった）→ 属性だけの バンクへ
+            if getattr(E, 'attr_bank', None) is None or E.fill[E.attr_bank] + len(attr) > 0x8000:
+                E.attr_bank = E.next_bank; E.next_bank += 1; E.fill[E.attr_bank] = 0x4000
+            ab = E.attr_bank
+        aa = E.fill[ab]; E.fill[ab] += len(attr); assert E.fill[ab] <= 0x8000
+        grom[ab * 0x4000 + aa - 0x4000:ab * 0x4000 + aa - 0x4000 + len(attr)] = attr
         h = gm['hdr']; ch = crom[chdr:chdr + 9]
-        grom[h] = gb; grom[h + 3] = aa & 0xFF; grom[h + 4] = aa >> 8
+        grom[h] = ab; grom[h + 3] = aa & 0xFF; grom[h + 4] = aa >> 8
         grom[h + 1] = X.tileset(ch[1], cname); grom[h + 2] = ch[2]
         grom[h + 5] = X.landmark(ch[5], cname); grom[h + 6] = X.music(ch[6], cname); grom[h + 7] = ch[7]; grom[h + 8] = ch[8]

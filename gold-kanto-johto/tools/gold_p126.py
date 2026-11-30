@@ -137,6 +137,8 @@ def bills_pc(g, log):
 #  $E3 ＝ 連れ歩きの ニドラン♂の 絵（キットの 絵の 番号 31：バンク $60、384 バイト）の 色1・色2 を 色2 に した 写し（人の 色 9）。
 FW_PIC_BANK, NIDO_IDX = 0x60, 31
 NIDO_REMAP = [0, 2, 2, 3]
+PKFC = '/home/claude/work/ref/akafc/pkfc.gbc'
+PKFC_ODDISH, PKFC_BULBASAUR = 0xFEA51, 0xFEB11     # 第131弾（キットの p131_misc と 同じ）
 NIDO_PAL, NIDO_MOVE = 9, 6          # PAL_NPC_BLUE（クリスタル版の キットと 同じ）、SPRITEMOVEDATA_STANDING_DOWN
 
 
@@ -153,10 +155,20 @@ def nidoran(g, log, f):
         pic[i], pic[i + 1] = nlo, nhi
     pa = f.put(bytes(pic))
     gfx = f.put(bytes([0x06, f.bank, 0x11]) + w16(pa) + bytes([0x0E, 0x0C, 0x37, 0xC9]))   # b / de / c = 12 / scf
+    # 第131弾：メラニーの 家の フシギダネ $E4・ナゾノクサ $E5（ピカチュウフルカラーの 立ち絵 12 タイル。
+    #   金の 絵は 歩きの 絵（24 タイル）の 形なので、立ち絵を 2回 ならべる）
+    pk = open(PKFC, 'rb').read(); ex = []
+    for sid, po in ((0xE4, PKFC_BULBASAUR), (0xE5, PKFC_ODDISH)):
+        d = pk[po:po + 192]; a_ = f.put(d + d)
+        ex.append((sid, f.put(bytes([0x06, f.bank, 0x11]) + w16(a_) + bytes([0x0E, 0x0C, 0x37, 0xC9]))))
+    tail_ = bytearray()
+    for sid, ga in ex:                                                            # cp sid / jr nz +9 / push hl / farcall gfx / pop hl / ret
+        tail_ += bytes([0xFE, sid, 0x20, 0x09, 0xE5, 0x3E, f.bank, 0x21]) + w16(ga) + bytes([0xCF, 0xE1, 0xC9])
+    tail_ += bytes([0xA7, 0xC9])                                                  # ほか：a そのまま・キャリーなし
     body = bytes([0xFE, 0xE2, 0x20, 0x09,
                   0xE5, 0x3E, 0x79, 0x21, 0xC9, 0x43, 0xCF, 0xE1, 0xC9,                 # 連れ歩き（元と 同じ）
-                  0xFE, 0xE3, 0x28, 0x02, 0xA7, 0xC9,                                   # ほか：a そのまま・キャリーなし
-                  0xE5, 0x3E, f.bank, 0x21]) + w16(gfx) + bytes([0xCF, 0xE1, 0xC9])     # $E3
+                  0xFE, 0xE3, 0x20, 0x09,                                               # $E3 で なければ 下へ
+                  0xE5, 0x3E, f.bank, 0x21]) + w16(gfx) + bytes([0xCF, 0xE1, 0xC9]) + bytes(tail_)     # $E3
     ba = gold_hfi.put(g, body)
     hook = bytes([0xCD]) + w16(gold_hfi.HFI) + w16(ba) + bytes([0xD8, 0xFE, 0xE0, 0xCA, 0xBF, 0x42, 0xC3, 0xA5, 0x42])
     g[o:o + 21] = hook + bytes(21 - len(hook))
