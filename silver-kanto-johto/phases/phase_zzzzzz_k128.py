@@ -315,11 +315,12 @@ def vram_bank1(rom, log):
 
 
 def find_hook(rom, start):
-    # TT_Hook：call PushLYOverrides（cd 2e 3c）の あと ld a,[wTTState]（fa 93 c7）
+    # TT_Hook：call PushLYOverrides（cd 2e 3c）・call DZ_Line0（第134弾）の あと ld a,[wTTState]（fa 93 c8。第134弾で $C793 → $C893）
+    import re
     o = fo(FB, start); b = bytes(rom[o:o + 0x400])
-    i = b.find(bytes.fromhex('cd 2e 3c fa 93 c7'))
-    assert i >= 0 and b.find(bytes.fromhex('cd 2e 3c fa 93 c7'), i + 1) < 0
-    return start + i
+    m = list(re.finditer(re.escape(bytes.fromhex('cd 2e 3c')) + b'\xcd..' + re.escape(bytes.fromhex('fa 93 c8')), b, re.S))
+    assert len(m) == 1
+    return start + m[0].start()
 
 
 def apply(rom, ctx):

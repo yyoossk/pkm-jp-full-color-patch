@@ -32,20 +32,27 @@ DEF CheckTurn     EQU $4F63          ; bank $32: nz = the player's side
 DEF RequestPals   EQU $41B1          ; bank $33: BattleAnimRequestPals
 DEF SPILL_TILE    EQU $70
 
-; WRAM0（戦いの 間だけ 使う すき間）：wLYOverrides（$C700〜$C78F）の あとの $C791〜$C7FF（intro の wLYOverrides2 と
+; WRAM0（戦いの 間だけ 使う すき間）：wLYOverrides（$C700〜$C78F）の あとの $C7A0〜$C7FF（intro の wLYOverrides2 と
 ; wLYOverridesBackup の 前の ds 112）と、wLYOverridesBackup（$C800〜$C88F）の あとの $C891〜$C8FF（ds 112）。
 ; ClearLYOverrides（$32:$4E0A）は $C790・$C890 まで 消すので その 1バイトは 使わない。$C900 からは 戦いの アニメの 物。
 ; slots (16-aligned): the original tiles of strip index k: k < 6: $C7A0 + 16k, k >= 6: $C8A0 + 16(k - 6)
-DEF wTTQBlank     EQU $C791
-DEF wTTOutBlank   EQU $C792
-DEF wTTState      EQU $C793          ; 0: off, 1: player attacks, 2: enemy attacks; bit 7: first frame
-DEF wTTLast       EQU $C794
-DEF wTTR          EQU $C795          ; r' (kernel)
-DEF wTTQ          EQU $C796
-DEF wTTDir        EQU $C797
-DEF wTTK          EQU $C798
-DEF wTTNZ         EQU $C799          ; bit k: slot k is not blank
-DEF wTTPrevZ      EQU $C79A          ; bit k: the tile now in VRAM is blank
+; 第134弾：下の 変数は $C791〜$C79A に あったが、そこは 表（wLYOverrides）の 145〜154番で、LCD の 割り込みが
+; VBlank の あと（LY 144〜153 の どこか）に 1回 その 行の 番号の 値を rSCX/rSCY に 書き、それが 0行目に 効いて いた。
+; 変数は $C891〜（wLYOverridesBackup の あとの すき間）へ 移し、表の 144〜153番は DZ_Line0 が 0行目の 値に する。
+DEF wTTQBlank     EQU $C891
+DEF wTTOutBlank   EQU $C892
+DEF wTTState      EQU $C893          ; 0: off, 1: player attacks, 2: enemy attacks; bit 7: first frame
+DEF wTTLast       EQU $C894
+DEF wTTR          EQU $C895          ; r' (kernel)
+DEF wTTQ          EQU $C896
+DEF wTTDir        EQU $C897
+DEF wTTK          EQU $C898
+DEF wTTNZ         EQU $C899          ; bit k: slot k is not blank
+DEF wTTPrevZ      EQU $C89A          ; bit k: the tile now in VRAM is blank
+DEF wDZOn         EQU $C89B          ; 第134弾：1 = 表の 144〜153番と hSCY を 表の 0番に そろえて いる
+DEF wVBLines      EQU $C790          ; 第134弾：表の 144〜153番
+DEF hSCY          EQU $FFD2
+DEF rSCY_LOW      EQU $42
 DEF wTTSpillSave  EQU $C8C0
 DEF wTTOut        EQU $C8D0          ; (HDMA の 元：16 の 倍数)
 DEF wTTDest       EQU $C8E0          ; 8 x VRAM address of strip tile k
@@ -248,6 +255,7 @@ GetDest:
 ; called every animation frame instead of PushLYOverrides + BattleAnimRequestPals
 TT_Hook::
 	call PushLYOverrides
+	call DZ_Line0
 	ld a, [wTTState]
 	and a
 	jr z, .done
@@ -780,4 +788,42 @@ WaitLY:
 	ldh a, [rLY]
 	cp 56
 	jr c, .wait
+	ret
+
+
+; 第134弾：あなをほる・からにこもる など、相手の 絵（0行目から）に SCY の 演出を かける とき、0行目だけ 動かなかった
+;（LCD の 割り込みは h-blank の 行 n で 表の n番を 書き、それが n+1行目から 効く。0行目は VBlank の hSCY のまま）。
+; ニドキングの 角の 先など、絵の いちばん 上の 1行が 沈む 間 残って いた。
+; 銀の LCD の 割り込みは VBlank の あと（LY 144〜153）にも 1回 動いて 表の その 番号（$C790〜$C799）を 書き、それが 0行目に 効く。
+; 演出が 0行目から の 間は、毎コマ 表の 144〜153番と hSCY を その コマの 表の 0番（wLYOverridesBackup）に そろえ、終わったら 0 に 戻す。
+DZ_Line0:
+	ldh a, [hLCDCPointer]
+	cp rSCY_LOW
+	jr nz, .off
+	ldh a, [hLYOverStart]
+	and a
+	jr nz, .off
+	ld a, 1
+	ld [wDZOn], a
+	ld a, [wBackup]
+	ldh [hSCY], a
+	jr .fill
+.off
+	ld a, [wDZOn]
+	and a
+	ret z
+	xor a
+	ld [wDZOn], a
+	ldh [hSCY], a
+.fill
+	push hl
+	push bc
+	ld hl, wVBLines
+	ld b, 10
+.loop
+	ld [hli], a
+	dec b
+	jr nz, .loop
+	pop bc
+	pop hl
 	ret
