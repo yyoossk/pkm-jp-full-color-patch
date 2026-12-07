@@ -40,6 +40,8 @@ GYMS = [
      {(4, 16): ('DDLLD', 'L'), (5, 16): ('DLLLDD', 'R')}),
 ]
 CELADON_GUIDE = (7, 15)
+SKIP_GYMS = {'CeladonGym'}          # 第135弾：メガドレインは ゲームコーナーの 案内の 人が 教える（gold_p135）
+TUTOR = None                         # (バンク, sym)：install の あと
 NATIVE = ('VermilionGym',)          # 金の マップの まま（MOD の ジムは callasm を 使うので 入れて いない）
 # ジム以外：（クリスタル版の マップ, 人の 場所, [(わざマシンを もらった フラグ（クリスタル版）, わざ, 名前)], クリア後の 話の フラグ）
 NPCS = [
@@ -162,15 +164,26 @@ class S:
         s.op('setval', mv); s.op('callasm', nb, (sym['Tutor'],)); s.op('ifequal', 0, ok)
 
 
-def gym_script(base, gym, gid, orig_ptr, called, hide, badge, mv, nb, sym):
+def gym_texts(gym):
+    cname, leader, _, _, mname, _, cells = gym
+    return {'call': T('<PLAYER>！　ちょっと　まって！'),
+            'ask1': T(leader + 'に　かった　おいわいに<LINE>わざを　ひとつ　おしえて　あげよう！<PARA>' + mname + 'を<LINE>おぼえさせるかい？'),
+            'ask2': T('みらいの　チャンピオン！<LINE>' + mname + 'を　おぼえさせるかい？'),   # 第135弾：赤と 同じ 呼び方
+            'ok': T('これで　' + mname + 'も<LINE>ばっちりだ！<PARA>また　いつでも<LINE>おしえて　あげるからな！'),
+            'no': T('そうか<……><PARA>おぼえさせたく　なったら<LINE>いつでも　はなしかけてくれ！')}
+
+
+def gym_script(base, gym, gid, orig_ptr, called, hide, badge, mv, nb, sym, far):
+    """far：セリフの 住所（教え技の バンク、farwritetext）。第135弾：ジムの バンクが あふれない ように"""
     cname, leader, _, _, mname, _, cells = gym
     s = S(base)
+    def wt(k): s.raw(bytes([0x4B, far[k][0], far[k][1] & 0xFF, far[k][1] >> 8]))
     s.L('teach'); s.op('yesorno'); s.op('iffalse', 't_no'); s.tutor(mv, nb, sym, 't_ok')
-    s.L('t_no'); s.op('writetext', 'no'); s.op('waitbutton'); s.op('closetext'); s.op('end')
-    s.L('t_ok'); s.op('writetext', 'ok'); s.op('waitbutton'); s.op('closetext'); s.op('end')
+    s.L('t_no'); wt('no'); s.op('waitbutton'); s.op('closetext'); s.op('end')
+    s.L('t_ok'); wt('ok'); s.op('waitbutton'); s.op('closetext'); s.op('end')
     s.L('guide'); s.op('checkflag', (badge,))
     if orig_ptr is not None: s.op('iffalse', 'g_red')
-    s.op('faceplayer'); s.op('opentext'); s.op('setevent', (called,)); s.op('writetext', 'ask2'); s.op('scall', 'teach'); s.op('end')
+    s.op('faceplayer'); s.op('opentext'); s.op('setevent', (called,)); wt('ask2'); s.op('scall', 'teach'); s.op('end')
     if orig_ptr is not None: s.L('g_red'); s.op('sjump', (orig_ptr,))
     if hide is not None:
         s.L('cb_obj'); s.op('checkflag', (badge,)); s.op('iffalse', 'cb_hide'); s.op('clearevent', (hide,)); s.op('endcallback')
@@ -182,21 +195,15 @@ def gym_script(base, gym, gid, orig_ptr, called, hide, badge, mv, nb, sym):
         s.op('checkflag', (badge,)); s.op('iffalse', L + 'x'); s.op('checkevent', (called,)); s.op('iftrue', L + 'x')
         if hide is not None: s.op('appear', gid)
         # （showemote は 使わない：連れ歩きの 絵を こわす）
-        s.op('opentext'); s.op('writetext', 'call'); s.op('waitbutton'); s.op('closetext')
+        s.op('opentext'); wt('call'); s.op('waitbutton'); s.op('closetext')
         s.op('applymovement', gid, L + 'm')
         s.op('turnobject', gid, DIRN[face]); s.op('turnobject', 0, DIRN[OPP[face]])
         s.op('setevent', (called,))
-        s.op('opentext'); s.op('writetext', 'ask1'); s.op('scall', 'teach')
+        s.op('opentext'); wt('ask1'); s.op('scall', 'teach')
         s.op('applymovement', gid, L + 'b')
         s.L(L + 'x'); s.op('end')
         s.L(L + 'm'); s.raw(bytes([0x0C + DIRN[d] for d in walk] + [0x47]))
         s.L(L + 'b'); s.raw(bytes([0x0C + DIRN[OPP[d]] for d in reversed(walk)] + [0x00, 0x47]))
-    texts = {'call': T('<PLAYER>！　ちょっと　まって！'),
-             'ask1': T(leader + 'に　かった　おいわいに<LINE>わざを　ひとつ　おしえて　あげよう！<PARA>' + mname + 'を<LINE>おぼえさせるかい？'),
-             'ask2': T('<PLAYER>！<LINE>' + mname + 'を　おぼえさせるかい？'),
-             'ok': T('これで　' + mname + 'も<LINE>ばっちりだ！<PARA>また　いつでも<LINE>おしえて　あげるからな！'),
-             'no': T('そうか<……><PARA>おぼえさせたく　なったら<LINE>いつでも　はなしかけてくれ！')}
-    for k, v in texts.items(): s.L(k); s.raw(v)
     return s
 
 
@@ -249,7 +256,12 @@ def install(E, g, log):
     pp = fo(0x02, 0x4B5B) + 3 * 0x0E                       # predef CanLearnTMHMMove → CanLearnHook
     assert g[pp:pp + 3] == bytes([0xBF, 0x59, 0x04]), g[pp:pp + 3].hex()
     h = sym['CanLearnHook']; g[pp:pp + 3] = bytes([h & 0xFF, h >> 8, nb])
+    global TUTOR; TUTOR = (nb, sym)
     X = E.X
+    NBF = [0x4000 + len(code) + 16]
+    def put_far(data):
+        a_ = NBF[0]; o_ = fo(nb, a_); assert a_ + len(data) <= 0x8000 and not any(g[o_:o_ + len(data)])
+        g[o_:o_ + len(data)] = data; NBF[0] = a_ + len(data); return (nb, a_)
     for gym in GYMS:
         called = c2g.EV_POOL.pop(0)
         hide = c2g.EV_POOL.pop(0) if gym[5] is None else None
@@ -265,7 +277,8 @@ def install(E, g, log):
                 assert len(gi) == 1 and objs[gi[0]][0] == 0x48, (cname, gi)
                 gi = gi[0]; orig = objs[gi][9] | objs[gi][10] << 8
             gid = gi + 2                                           # 人の 番号：0 プレイヤー、1 連れ歩き、マップの 人は 2 から
-            args = (gym, gid, orig, called, hide, badge, MV[mv], nb, sym)
+            far = {k: put_far(v) for k, v in gym_texts(gym).items()}
+            args = (gym, gid, orig, called, hide, badge, MV[mv], nb, sym, far)
             n = len(gym_script(0x4000, *args).done())
             a = alloc(n, gb); sc = gym_script(a, *args); data = sc.done()
             grom[fo(gb, a):fo(gb, a) + len(data)] = data
@@ -275,6 +288,7 @@ def install(E, g, log):
             if hide is not None: cbs.append((2, sc.lab['cb_obj']))   # MAPCALLBACK_OBJECTS
             log.append('教え技 %s：案内 %d番 %s、フラグ %03X%s、スクリプト %02X:%04X（%d バイト）' % (
                 cname, gid, gpos, called, '・%03X' % hide if hide is not None else '', gb, a, len(data)))
+        if gym[0] in SKIP_GYMS: continue       # 第135弾：タマムシジムの 案内の 人は 出さない（フラグは とって おく：あとの ジムの 番号を ずらさない）
         c2g.EXTRA_TUTOR[gym[0]] = f
     for cname, pos, teach, guard in NPCS:
         def f(E_, gb, alloc, grom, coords, objs, cbs, cname=cname, pos=pos, teach=teach, guard=guard):
@@ -292,7 +306,6 @@ def install(E, g, log):
         c2g.EXTRA_TUTOR[cname] = f
     # 第128弾：おつきみ山 1F の ボール → ひろうと みずでっぽうを 教える（教えたら きえる、いいえ なら のこる）
     # 第131弾：カントーの わざマシンの ボール 20こも 同じ 形（ボールの フラグは ボールの もの）
-    NBF = [0x4000 + len(code) + 16]
     def ball(gb, alloc, grom, objs, cname, pos, mvn, mname, fl=None):
         gi = [i for i, ob in enumerate(objs) if (ob[2] - 4, ob[1] - 4) == pos]
         assert len(gi) == 1, (cname, pos, gi); ob = objs[gi[0]]

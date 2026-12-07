@@ -112,7 +112,7 @@ def rebuild(E, g, GV, gm, nm, mods, M, MB, log):
         ob[11:13] = X.event(w(ob, 11), nm).to_bytes(2, 'little'); objs_l.append(ob)
     if 'hook' in mods:                               # 第66弾など：イベントを 足す（f(E, バンク, alloc, g, coords, objs)）
         def alloc(n, bank):
-            a_ = E.fill[bank]; assert a_ + n <= 0x8000; E.fill[bank] = a_ + n; return a_
+            a_ = E.fill[bank]; assert a_ + n <= 0x8000, ('バンク %02X が あふれた' % bank, hex(a_), n); E.fill[bank] = a_ + n; return a_
         cbs_ = []
         mods['hook'](E, NB, alloc, g, coords, objs_l, cbs_)
         assert not cbs_

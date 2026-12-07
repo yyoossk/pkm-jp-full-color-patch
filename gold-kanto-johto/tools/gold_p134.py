@@ -69,6 +69,8 @@ def stairs(g, log):
 
 # ---------------------------------------------------------------- 2 サント・アンヌ号 2F 客室の 人
 ROOMS_2F, GENT_XY, SNORLAX = (26, 49), (1, 2), 0x8F
+SET_SEEN = 0x3530          # 金（日本版）SetSeenMon
+SEEN_ASM = None            # （バンク, 住所）：apply で きめる
 # 金の スクリプト命令：faceplayer 6A / opentext 47 / writetext 4C / waitbutton 53 / pokepic 55 / closepokepic 56 / cry 83 /
 # closetext 49 / end 90（pokegold macros/scripts/events.asm。金 日本版も 同じ 番号）
 
@@ -83,8 +85,10 @@ def gentleman(g, log):
     txt = bytes(g[tp:te + 1]); assert txt.count(0x54) == 1, jpchar.decode(txt)
     txt = txt.replace(b'\x54', jpchar.encode('ポケモン'))
     a = tail(g, sb); ta = a; empty = ta + len(txt)
-    script = (bytes([0x6A, 0x47, 0x4C]) + w16(ta) + bytes([0x53, 0x4C]) + w16(empty) + bytes([0x55, SNORLAX, 0x83])
-              + w16(SNORLAX) + bytes([0x53, 0x56, 0x49, 0x90]))
+    # 第135弾：カビゴンを 見せる 前に 図鑑の「見た」（callasm：ld a, カビゴン - 1 / call SetSeenMon）
+    seen = SEEN_ASM
+    script = (bytes([0x6A, 0x47, 0x4C]) + w16(ta) + bytes([0x53, 0x4C]) + w16(empty) + bytes([0x0E, seen[0]]) + w16(seen[1])
+              + bytes([0x55, SNORLAX, 0x83]) + w16(SNORLAX) + bytes([0x53, 0x56, 0x49, 0x90]))
     blob = txt + b'\x00\x57' + script
     a2 = put_tail(g, sb, blob); assert a2 == a
     sa = ta + len(txt) + 2
@@ -297,6 +301,10 @@ def johto(g, log, nb):
 
 
 def apply(g, log, nb):
+    global SEEN_ASM
+    assert bytes(g[SET_SEEN:SET_SEEN + 6]) == bytes.fromhex('4f2198db0601')
+    o = fo(nb, 0x7F00); code = bytes([0x3E, SNORLAX - 1, 0xCD]) + w16(SET_SEEN) + b'\xc9'
+    assert not any(g[o:o + len(code)]); g[o:o + len(code)] = code; SEEN_ASM = (nb, 0x7F00)
     stairs(g, log)
     gentleman(g, log)
     old_sprites(g, log)

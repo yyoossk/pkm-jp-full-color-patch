@@ -16,6 +16,7 @@ def r16(r, o): return r[o] | r[o + 1] << 8
 def w16(r, o, v): r[o] = v & 0xFF; r[o + 1] = v >> 8
 
 NEW_N = 79
+EXTRA = []          # （クラス, 名前＋手持ちの バイト列）：クラスの 終わりに 足す
 G_N = 66
 
 def lzlen(r, o):
@@ -44,6 +45,7 @@ def names(r, o, n):
 def apply(g, VAN, MOD, TB, NB, log):
     M = MOD
     L = merged(VAN, M, bytes(g[:0x200000]))       # 金の 0E を 書きかえる 前に
+    for cls, party in EXTRA: L[cls - 1].append(party)            # 第136弾：ピカチュウ版の トキワの森の 2人（gold_p135）
     # ---- NB：名前・絵・DV
     assert not any(g[fo(NB, 0x4000):fo(NB + 1, 0x4000)])
     cur = [0x4000]

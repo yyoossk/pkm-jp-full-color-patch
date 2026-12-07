@@ -34,6 +34,7 @@ MAPALIAS = {}
 # クリスタル版で 2マスの 入口の 片方だけに warp が ある 所（赤・黄では 2マスとも 入口）。
 # マップ名 → [(足す マスの y, x, まねる warp の 番号（0から）)]。当たりは gold_fixes.fix_twin_doors
 EXTRA_TUTOR = {}       # 第66弾：マップ名 → f(E, gb, alloc, grom, coords, objs)（gold_tutor.py）
+BG_EDIT = {}           # 第135弾：マップ名 → f(看板の リスト（金の 5バイト）) → 新しい リスト（旅館の パソコン・ゲームコーナーの 台）
 EXTRA_BGS = {}         # 第128弾：マップ名 → f(E, gb, alloc, grom) → 足す 看板（5バイト ずつ）の リスト（gold_p128.py：グレンジムの 像）
 EXTRA_WARPS = {'Route2': [(35, 17, 3)]}          # ひでんマシン05の ゲートの 北の 入口（16,35 と 17,35）
 # ホームの住所（クリスタル → 金）
@@ -48,6 +49,8 @@ EV_EXTRA = {}
 # 第15弾の 土台の 外の フラグ（MOD の 弾ごと）：空きの うしろから 番号の 順に きめて おく（マップを 移す 順で 番号が かわらない ように、前の 版の セーブと あわせる）
 EV_HI = {}
 for _v in (0xA20, 0xA2C, 0xA2D, 0xA38): EV_HI[_v] = EV_POOL.pop()    # A38：第131弾 みさきのこやを 出た
+# 第135・136弾（金側で 足す イベント）：うしろから 14こ（前から とる 番号を ずらさない）
+EV_P135 = [EV_POOL.pop() for _ in range(14)]
 
 # 金に ない もの の かわり
 ENGINE_ALIAS = {'ENGINE_PLAYER_IS_FEMALE': 'ENGINE_UNUSED_STATUSFLAGS2_3', 'ENGINE_MOBILE_SYSTEM': 'ENGINE_UNUSED_STATUSFLAGS2_3'}   # 金に 女の子は いない（いつも 立たない フラグ）
@@ -237,9 +240,10 @@ def emit_map(E, W, at, cname, chdr, crom, grom, gmaps, cmaps_by_name):
     ev.append(len(coords))
     for c in coords: ev += c
     xbgs = EXTRA_BGS[cname](E, gb, alloc, grom) if cname in EXTRA_BGS else []
-    ev.append(len(at['bgs']) + len(xbgs))
-    for g_ in at['bgs']: ev += g_[:3] + E.ptr(cb, w(g_, 3), cname + ' bg')[1].to_bytes(2, 'little')
-    for g_ in xbgs: ev += g_
+    bgl = [bytes(g_[:3]) + E.ptr(cb, w(g_, 3), cname + ' bg')[1].to_bytes(2, 'little') for g_ in at['bgs']] + [bytes(x) for x in xbgs]
+    if cname in BG_EDIT: bgl = BG_EDIT[cname](bgl, E, gb, alloc, grom)
+    ev.append(len(bgl))
+    for g_ in bgl: ev += g_
     ev.append(len(objs))
     for ob in objs: ev += ob
     ea = alloc(len(ev), gb); grom[gb * 0x4000 + ea - 0x4000:gb * 0x4000 + ea - 0x4000 + len(ev)] = ev
