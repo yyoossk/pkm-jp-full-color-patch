@@ -203,7 +203,7 @@ def gym_doors(rom, log):
             p = r16(rom, o + 2); o = fo(0xFC, p)
             if rom[o] == 0x34 and rom[o + 2] == 0x00 and rom[o + 3] == 0x08 and rom[o + 6] == 0x31:
                 targets[(0xFC, p)] = (g, m)
-    assert len(targets) == 12, targets
+    assert len(targets) == 10, targets          # 第135弾：タマムシジムは 案内の 人を 出さない ので 呼び止めも ない
     for (b, p) in sorted(targets):
         o = fo(b, p)
         badge = rom[o + 1]; skip = rom[o + 4] | rom[o + 5] << 8

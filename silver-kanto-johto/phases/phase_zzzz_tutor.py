@@ -228,6 +228,93 @@ def txt(s):
     return '\tdb $00, ' + ', '.join(out) + ', $57'
 
 
+# 第135弾：タマムシデパート（フック：$68 の 場所, 確かめる 長さ, 元の バイト）
+DEPT_HOOKS = [(0x6803, 4, bytes([0x93, 0x00, 0x18, 0x00])),               # 2F：pokemart MART_CELADON_2F_2
+              (0x681A, 5, bytes([0x4C, 0x14, 0x6C, 0x54, 0x9D])),         # 3F：writetext → わざマシン18
+              (0x69FB, 6, bytes([0x4C, 0x58, 0x70, 0x53, 0x20, 0x2E])),   # 屋上：おいしいみず
+              (0x6A1C, 6, bytes([0x4C, 0xC0, 0x70, 0x53, 0x20, 0x2F])),   # サイコソーダ
+              (0x6A3D, 6, bytes([0x4C, 0x27, 0x71, 0x53, 0x20, 0x30]))]   # ミックスオレ
+DEPT_TEACH = (('MEGA_PUNCH', 'メガトンパンチ', 3000), ('RAZOR_WIND', 'かまいたち', 2000), ('MEGA_KICK', 'メガトンキック', 3000),
+              ('HORN_DRILL', 'つのドリル', 2000), ('TAKE_DOWN', 'とっしん', 3000), ('SUBMISSION', 'じごくぐるま', 3000),
+              ('REFLECT', 'リフレクター', 1000), ('EGG_BOMB', 'タマゴばくだん', 2000))
+DEPT_DRINKS = ((0x2E, 0x9C9, 'おいしいみず', 'ごちそう　さま！', 'ICE_BEAM', 'れいとうビーム', 'こおらせる'),
+               (0x2F, 0x9CA, 'サイコソーダ', 'ごちそうさま！', 'ROCK_SLIDE', 'いわなだれ', 'ひるませる'),
+               (0x30, 0x9CB, 'ミックスオレ', 'ごちそうさま！', 'TRI_ATTACK', 'トライアタック', 'まひ　させる'))
+
+
+def rtxt(s, end=0x57):
+    """文を そのままの バイトに（<P> $52・<L> $4F・<PARA> $51・<CONT> $55・<……> $56）"""
+    from jptext import enc
+    out = bytearray([0])
+    for p in re.split(r'(<P>|<L>|<PARA>|<CONT>|<……>)', s):
+        if p: out += {'<P>': b'\x52', '<L>': b'\x4f', '<PARA>': b'\x51', '<CONT>': b'\x55', '<……>': b'\x56'}.get(p) or enc(p)
+    out.append(end)
+    return '\tdb ' + ', '.join('$%02x' % x for x in out)
+
+
+def menu(lab, items):
+    from jptext import enc
+    w = max(len(enc(x)) for x in items) + 2
+    out = ['%s:' % lab, '\tdb $40, 0, 0, %d, %d' % (2 * len(items) + 1, w), '\tdw %s_d' % lab, '\tdb 1', '%s_d:' % lab,
+           '\tdb $80, %d' % len(items)]
+    for x in items: out.append('\tdb ' + ', '.join('$%02x' % c for c in enc(x) + b'\x50'))
+    return '\n'.join(out)
+
+
+def dept_asm():
+    S = ['KT_Dept2F:', '\twritetext KD_hi', 'KD_top:', '\tloadmenu KD_m_top\n\tverticalmenu\n\tclosewindow',
+         '\tifequal 1, KD_buy\n\tifequal 2, KD_teach\n\tsjump KD_bye',
+         'KD_buy:\n\tpokemart 0, 24\n\tclosetext\n\tend',
+         'KD_teach:\n\twritetext KD_which',
+         'KD_p1:\n\tloadmenu KD_m_p1\n\tverticalmenu\n\tclosewindow']
+    for k in range(4): S.append('\tifequal %d, KD_mv%d' % (k + 1, k))
+    S.append('\tifequal 5, KD_p2\n\tsjump KD_bye')
+    S.append('KD_p2:\n\tloadmenu KD_m_p2\n\tverticalmenu\n\tclosewindow')
+    for k in range(4): S.append('\tifequal %d, KD_mv%d' % (k + 1, k + 4))
+    S.append('\tifequal 5, KD_p1\n\tsjump KD_bye')
+    T = []
+    for k, (mv, nm, pr) in enumerate(DEPT_TEACH):
+        S.append('KD_mv%d:\n\twritetext KD_pr%d\n\tyesorno\n\tiffalse KD_bye' % (k, k))
+        S.append('\tcheckmoney YOUR_MONEY, %d\n\tifequal HAVE_LESS, KD_poor' % pr)
+        S.append('\tsetval %s\n\tcallasm KT_MoveTutor\n\tifnotequal 0, KD_bye' % mv)
+        S.append('\ttakemoney YOUR_MONEY, %d\n\tsjump KD_thx' % pr)
+        T.append('KD_pr%d:\n%s' % (k, rtxt('%sは　%d円です<L>おしえて　もらいますか？' % (nm, pr))))
+    S.append('KD_poor:\n\twritetext KD_poor_t\n\twaitbutton\n\tclosetext\n\tend')
+    S.append('KD_thx:\n\twritetext KD_thx_t\n\twaitbutton\n\tclosetext\n\tend')
+    S.append('KD_bye:\n\twritetext KD_bye_t\n\twaitbutton\n\tclosetext\n\tend')
+    T.append('KD_hi:\n' + rtxt('いらっしゃいませ！<L>わざマシン　うりば　です<PARA>わざマシンに　ない　わざは<L>この　ばで　おしえて<CONT>さしあげます！'))
+    T.append('KD_which:\n' + rtxt('どの　わざを　おしえて<L>もらいますか？'))
+    T.append('KD_poor_t:\n' + rtxt('おかねが　たりない<L>ようですね<……>'))
+    T.append('KD_thx_t:\n' + rtxt('まいど　ありがとう<L>ございます！'))
+    T.append('KD_bye_t:\n' + rtxt('また　どうぞ！'))
+    T.append(menu('KD_m_top', ['わざマシンを　かう', 'わざを　おしえてもらう', 'やめる']))
+    T.append(menu('KD_m_p1', [t[1] for t in DEPT_TEACH[:4]] + ['つぎへ']))
+    T.append(menu('KD_m_p2', [t[1] for t in DEPT_TEACH[4:]] + ['もどる']))
+    # 3F
+    S.append('KT_Dept3F:\n\twritetext KD3_a\n\tsetevent $%04X\n\twritetext KD3_q\n\tyesorno\n\tiffalse KD_later' % 0x9C8)
+    S.append('\tsetval COUNTER\n\tcallasm KT_MoveTutor\n\tifnotequal 0, KD_later')
+    S.append('\twritetext KD3_ok\n\twaitbutton\n\tclosetext\n\tend')
+    S.append('KD_later:\n\twritetext KD_later_t\n\twaitbutton\n\tclosetext\n\tend')
+    T.append('KD3_a:\n' + rtxt('いらっしゃい！<L>いやあー！<CONT>ポケモン　やっと　おわったよ！<PARA>きみは　まだ　なの？<L>それじゃあ'
+                               '<CONT>いい　わざを　おしえて　あげよう<PARA>てんいんの　プレゼント　だけに<L>その　わざは<……><CONT>カウンター！　だよ！'))
+    T.append('KD3_q:\n' + rtxt('カウンターを<L>おぼえさせる？'))
+    T.append('KD3_ok:\n' + rtxt('それじゃ　がんばってね！'))
+    T.append('KD_later_t:\n' + rtxt('そうか<……><PARA>おぼえさせたく　なったら<L>いつでも　はなしかけてね！'))
+    # 屋上
+    for k, (it, fl, dn, gs, mv, nm, eff) in enumerate(DEPT_DRINKS):
+        S.append('KT_Girl_%d:\n\twritetext KG%d_y\n\ttakeitem $%02X, 1\n\tsetevent $%04X' % (k, k, it, fl))
+        S.append('\twritetext KG%d_q\n\tyesorno\n\tiffalse KG_no' % k)
+        S.append('\tsetval %s\n\tcallasm KT_MoveTutor\n\tifnotequal 0, KG_no' % mv)
+        S.append('\twritetext KG_ok\n\twaitbutton\n\tclosetext\n\tend')
+        T.append('KG%d_y:\n%s' % (k, rtxt('わーい！<PARA>%s　くれるの？<PARA>%s<PARA>おれいに　わたしの　とっておきの<L>わざを　おしえて　あげるね！'
+                                          '<PARA>%sは　たまに　あいてを<L>%s　ことが　あるの！' % (dn, gs, nm, eff))))
+        T.append('KG%d_q:\n%s' % (k, rtxt('%sを<L>おぼえさせる？' % nm)))
+    S.append('KG_no:\n\twritetext KG_no_t\n\twaitbutton\n\tclosetext\n\tend')
+    T.append('KG_ok:\n' + rtxt('よかった！<L>たいせつに　してね！'))
+    T.append('KG_no_t:\n' + rtxt('えー<……><PARA>おぼえさせたく　なったら<L>また　はなしかけてね！'))
+    return '\n'.join(S + T)
+
+
 def apply(rom, ctx):
     log = ctx.setdefault('log', [])
     assert not any(rom[fo(CODE_BANK, 0x4000):fo(CODE_BANK, 0x8000)])
@@ -256,6 +343,7 @@ def apply(rom, ctx):
         gid = gidx[0] + 2                                   # wMapObjects の 1番は 連れ歩き
         block = {(o[1] - 4, o[2] - 4) for o in ev['objects']} - {gpos}
         doors = [(w[0], w[1]) for w in ev['warps']][:2]
+        if addpos: doors = []        # 第135弾：タマムシジムの 案内の 人は 出さない（ゲームコーナーの 人が 教える）
         legs = []
         for (dy, dx) in doors:
             t = (dy - 1, dx); assert cg[t[0]][t[1]] in PASS, (G, M, t)
@@ -282,6 +370,8 @@ def apply(rom, ctx):
     for ni in range(len(NPCS)): S.append('\tdw KT_Npc_%d' % ni)
     S.append('\tdw KT_WaterGunBall')                                   # 第128弾：おつきみやま 1F の ボール
     S.append('\tdw KT_TMBall')                                         # 第131弾：カントーの わざマシンの ボール
+    S.append('\tdw KT_Dept2F, KT_Dept3F, KT_Girl_0, KT_Girl_1, KT_Girl_2')   # 第135弾：タマムシデパート
+    S.append('\tdw KT_G3_teach, KT_MoveTutor')                               # 第135弾：ゲームコーナーの 案内の 人
     S.append('SECTION "kt", ROMX[$4100], BANK[$%02X]' % CODE_BANK)
     S.append(open(os.path.join(H, 'src', 'kantotutor.inc'), encoding='utf-8').read())
     allmv = [g[4] for g in GYMS] + [m for _, t in NPCS for _, m, _ in t] + ['WATER_GUN']
@@ -319,13 +409,11 @@ def apply(rom, ctx):
                 S.append('.b\n' + '\n'.join('\tstep %s' % DIRN[OPP[d]] for d in reversed(pth)) + '\n\tstep_end')
         if gy['addpos']:
             S.append('KT_CeladonCallback:')
-            S.append('\tdb checkflag_command\n\tdw $%04X\n\tiffalse .hide' % gy['badge'])
-            S.append('\tdb clearevent_command\n\tdw $%04X\n\tendcallback' % CELADON_HIDE)
-            S.append('.hide\n\tdb setevent_command\n\tdw $%04X\n\tendcallback' % CELADON_HIDE)
+            S.append('\tdb setevent_command\n\tdw $%04X\n\tendcallback' % CELADON_HIDE)
         S.append('%scall:\n%s' % (G, txt('<P>！　ちょっと　まって！')))
         S.append('%sask1:\n%s' % (G, txt(gy['leader'] + 'に　かった　おいわいに<L>わざを　ひとつ　おしえて　あげよう！<PARA>'
                                          + gy['mname'] + 'を<L>おぼえさせるかい？')))
-        S.append('%sask2:\n%s' % (G, txt('<P>！<L>' + gy['mname'] + 'を　おぼえさせるかい？')))
+        S.append('%sask2:\n%s' % (G, txt('みらいの　チャンピオン！<L>' + gy['mname'] + 'を　おぼえさせるかい？')))
         S.append('%sok:\n%s' % (G, txt('これで　' + gy['mname'] + 'も<L>ばっちりだ！<PARA>また　いつでも<L>おしえて　あげるからな！')))
         S.append('%sno:\n%s' % (G, txt('そうか……<PARA>おぼえさせたく　なったら<L>いつでも　はなしかけてくれ！')))
     # ジム以外
@@ -425,6 +513,9 @@ def apply(rom, ctx):
     S.append('\tdb 0')
     S.append('KT_TM_find:\n\tdb $00, $52, "は　わざマシンを　みつけた！", $51, "なかには　", $50, $01\n\tdw wStringBuffer1\n'
              '\tdb $00, "が", $4f, "はいっている！", $51, $50, $01\n\tdw wStringBuffer1\n\tdb $00, "を", $4f, "おぼえさせますか？", $57')
+    # 第135弾：タマムシデパート。2F の 店員は わざマシン32 だけ 売り、残りの 赤の わざは その場で 教える（覚えた ときだけ 払う）。
+    # 3F の 店員は わざマシン18 を 渡さず カウンターを 教える。屋上の 女の子は 飲み物の おれいに 赤の わざを 教える。
+    S.append(dept_asm())
     asmpatch.overlay(rom, '\n'.join(S) + '\n', inc=[os.path.join(KIT, 'pokegold'), KIT], cwd=KIT)
 
     # ---- 表を 読む
@@ -473,6 +564,12 @@ def apply(rom, ctx):
     tmb = nxt(); fb, fa = FIND_BALL
     assert rom[fo(fb, fa):fo(fb, fa) + 7] == bytes([0x0E, 0x04, 0x41, 0x65, 0x08, 0x0A, 0x65])
     rom[fo(fb, fa):fo(fb, fa) + 4] = bytes([0x04, CODE_BANK, tmb & 0xFF, tmb >> 8])
+    dept = [nxt() for _ in range(5)]
+    for (o, n, chk), a in zip(DEPT_HOOKS, dept):
+        q = fo(0x68, o); assert rom[q:q + n] == chk, (hex(o), rom[q:q + n].hex())
+        rom[q:q + 4] = bytes([0x04, CODE_BANK, a & 0xFF, a >> 8])
+    log.append('タマムシデパート 2F・3F・屋上 → $%02X:$%04X〜' % (CODE_BANK, dept[0]))
+    ctx['kt_celadon_teach'] = nxt(); ctx['kt_movetutor'] = nxt()
     log.append('カントーの わざマシンの ボール %d こ → $%02X:$%04X（FindItemInBallScript $%02X:$%04X）' % (len(TM_BALLS), CODE_BANK, tmb, fb, fa))
     log.append('おつきみやま 1F の みずでっぽうの ボール → $%02X:$%04X' % (CODE_BANK, ctx['kt_watergun']))
     log.append('CanLearnTMHMMove の predef → $%02X:$%04X（赤の 表 %s）' % (CODE_BANK, wrap,
