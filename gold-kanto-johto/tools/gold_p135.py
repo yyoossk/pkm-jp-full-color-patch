@@ -465,6 +465,7 @@ def spinners(g, log, M, keys):
             sc = put_nb(g, b)
             g[p:p + 4] = bytes([0x04, NB]) + w16(sc.lab['s']); g[p + 4] = 0x90
             done.add(m); n += 1
+    global N_SPIN; N_SPIN = n
     log.append('矢印の パネル：回りながら 運ぶ（turn_in）（%d こ、%s）' % (n, ' '.join('%d:%d' % k for k in keys)))
     return n
 

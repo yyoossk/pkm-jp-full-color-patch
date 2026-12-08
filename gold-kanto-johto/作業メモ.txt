@@ -793,3 +793,19 @@
     矢印（止まらず 回る）、あなぬけのひもの 回る 演出。
   ・Ver.1.3.1（2026/12/08）：パッチ後 CRC32 通常版 6AD0E01C・時計機能なし版 633214B9。通し（段 0〜7）・全 506 マップ・出入口 133か所（1.3.0 と 同じ）・
     そらをとぶ と 2タイプの ステータス（1.3.0 と 同じ 絵）。
+
+■ 第138弾（報告の 直し）→ Ver.1.3.2（tools/gold_p138.py、新しい バンク 1つ。道場は gold_p137.dojo を 書きかえ）
+  ・フラグ：c2g.EV_P138（EV_POOL の うしろから 2こ：7BC = 5F の ピーピーエイダー、7BD = フジ老人が タワーを 出た）。
+  ・タワー 7F（G26_020）：座標 (10,12)(11,12) → NB:4000/4040（ムサシ 2・コジロウ 3 が 下りる、ロケット団の 曲 $39、8D:4A14 の 戦いへ）。
+    フジ老人の スクリプトを NB:4080（5E1 まだ → 戦い、勝った あと 7BD を 立てて もとの 4934）、フラグ 7BD。
+  ・タワー 5F（G26_018）：座標を 結界 4つ（NB:40C0：回復・曲 $0D・FadeOutToWhite/FadeInFromWhite・RestartMapMusic・もとの 文）＋出る 8マス、
+    看板 (4,12) BGEVENT_ITEM（7BC, ELIXER $41）。
+  ・ポケモンセンター：36:40BE の farsjump を NB:4121 に。$D1B0 bit 7 の 間 Fw_Desired（79:48B7）の call Fw_Index を フック 79:7E5F で「いない」。
+    upd = farcall Fw_Update（79:49F3）・wFwBall（D784）が 1〜2 の 間 待つ。「みない」は playsound SFX_FULL_HEAL（5）/ waitsfx。
+  ・コイン：CeladonGameCorner の 11か所を type 6（IFNOTSET）、データ（フラグ・スクリプト）は 93 の あき。
+  ・矢印：gold_p135 の NB の「applymovement 0 / end / 動き」を farsjump NB:4200〜 の「applymovement / callasm / end」に。
+    列 $D1EB の turn_in → step、つれあるき（$D1E8 番の 構造体 D1F0+0x28*n の +8）の 向き。59 こ。
+  ・道場：ボールの 先頭を farsjump NB137 → loadmem / callasm ページ / 9D2 まだ なら jumptext「しはんの　だいじな…」/ 9D3 なら もとの 文。
+    ページは 99:5661 と 同じ ことを hSCY（FFD2）-4・BG 31行目 空白 で。
+  ・Ver.1.3.2（2026/12/09）：パッチ後 CRC32 通常版 5C988601・時計機能なし版 ACEFF560。通し（段 0〜7）・全 506 マップ・出入口 133か所（1.3.1 と 同じ）・
+    そらをとぶ と 2タイプの ステータス（1.3.1 と 同じ、外の 時間帯の 色だけ ちがう）。

@@ -140,21 +140,37 @@ def tower_apply(g, log):
 BEAT_MASTER, GOT_HITMON = 0x9D2, 0x9D3
 DEX = (0x99, 0x5661)
 W_SCRIPT_VAR, W_DEX_CAUGHT = 0xD165, 0xDB78
+H_SCY = 0xD2
 DOJO = 0x4100
 
 
 def dojo(g, log):
+    """第138弾：赤の ように まず 図鑑の ページ、からておうに 勝つ 前は「しはんの　だいじな／かくとう　ポケモン　みたいだ」で おわり
+     （「とるか？」は 出さない）。ページは 0〜16行目に 描かれ 17行目が 空くので 4ドット 上に よっていた → 出す 間だけ hSCY を -4、
+     上に 見える BG の 31行目を 空白に。"""
     s = S(DOJO)
     s.L('notyet'); s.op('jumptext', 't')
-    s.L('t'); s.raw(T('からておうに　かたないと<LINE>もらえない　みたいだ！'))
+    s.L('t'); s.raw(T('しはんの　だいじな<LINE>かくとう　ポケモン　みたいだ'))
     s.L('dex2'); s.raw(bytes([0xFA, W_SCRIPT_VAR & 0xFF, W_SCRIPT_VAR >> 8, 0x3D, 0x4F,
                               0xCB, 0x3F, 0xCB, 0x3F, 0xCB, 0x3F,
                               0x5F, 0x16, 0x00, 0x21, W_DEX_CAUGHT & 0xFF, W_DEX_CAUGHT >> 8, 0x19,
                               0x7E, 0xF5, 0xE5,
                               0x79, 0xE6, 0x07, 0x47, 0x3E, 0x01, 0x04, 0x18, 0x01, 0x87, 0x05, 0x20, 0xFC,
-                              0xB6, 0x77,
-                              0x3E, DEX[0], 0x21, DEX[1] & 0xFF, DEX[1] >> 8, 0xCF,      # farcall 図鑑の ページ
-                              0xE1, 0xF1, 0x77, 0xC9]))
+                              0xB6, 0x77, 0xCD]))
+    s.fix.append((len(s.b), 'dexc')); s.raw(b'\0\0')
+    s.raw(bytes([0xE1, 0xF1, 0x77, 0xC9]))
+    # 99:5661 と 同じ こと（SetSeenMon・FadeToMenu・図鑑の ページ 3E:7969・ExitAllMenus）を hSCY -4 で
+    o = fo(*DEX); assert g[o:o + 26] == bytes.fromhex('fa65d13dcd3035cdca2bfa65d1ea43d13e3e216979cfcdee2bc9'), g[o:o + 26].hex()
+    s.L('dexc'); s.raw(bytes([0xFA, 0x65, 0xD1, 0x3D, 0xCD, 0x30, 0x35, 0xCD, 0xCA, 0x2B,
+                              0xF0, H_SCY, 0xF5,
+                              0x21, 0xE0, 0x9B, 0x0E, 0x20,
+                              0xF0, 0x41, 0xE6, 0x02, 0x20, 0xFA, 0x3E, 0x7F, 0x22, 0x0D, 0x20, 0xF4,
+                              0x3E, 0x01, 0xE0, 0x4F, 0x21, 0xE0, 0x9B, 0x0E, 0x20,
+                              0xF0, 0x41, 0xE6, 0x02, 0x20, 0xFA, 0xAF, 0x22, 0x0D, 0x20, 0xF5,
+                              0xAF, 0xE0, 0x4F,
+                              0x3E, 0xFC, 0xE0, H_SCY,
+                              0xFA, 0x65, 0xD1, 0xEA, 0x43, 0xD1, 0x3E, 0x3E, 0x21, 0x69, 0x79, 0xCF,
+                              0xF1, 0xE0, H_SCY, 0xCD, 0xEE, 0x2B, 0xC9]))
     balls = []; i = -1
     pat = bytes([0x31, GOT_HITMON & 0xFF, GOT_HITMON >> 8, 0x09])
     while True:
@@ -166,16 +182,17 @@ def dojo(g, log):
         b = q // 0x4000; a = 0x4000 + q % 0x4000
         greedy = r16(g, q + 4)
         s.L('b%d' % k)
+        s.raw(bytes(g[q + 6:q + 10]))                                 # loadmem wScriptVar, ポケモン
+        s.raw(bytes([0x0E, NB])); s.fix.append((len(s.b), 'dex2')); s.raw(b'\0\0')   # callasm ページ
         s.op('checkevent', (BEAT_MASTER,)); s.op('iffalse', 'notyet')
         s.op('checkevent', (GOT_HITMON,)); s.op('iffalse', 'c%d' % k)
         s.raw(bytes([0x04, b]) + w16(greedy))
-        s.L('c%d' % k); s.raw(bytes([0x04, b]) + w16(a + 6))
+        s.L('c%d' % k); s.raw(bytes([0x04, b]) + w16(a + 14))
     d = s.done(); o = fo(NB, DOJO); assert DOJO + len(d) <= 0x4200 and not any(g[o:o + len(d)]); g[o:o + len(d)] = d
     for k, q in enumerate(balls):
         g[q:q + 6] = bytes([0x04, NB]) + w16(s.lab['b%d' % k]) + b'\0\0'
-        g[q + 11:q + 14] = bytes([NB]) + w16(s.lab['dex2'])
-    log.append('かくとう道場の ボール：からておうに 勝つ まで %02X:%04X、図鑑の ページは「つかまえた」を 立てて 全部（%02X:%04X）'
-               % (NB, s.lab['notyet'], NB, s.lab['dex2']))
+    log.append('かくとう道場の ボール：まず 図鑑（「つかまえた」を 立てて 全部、hSCY -4 で まん中 %02X:%04X）、からておうに 勝つ まで %02X:%04X'
+               % (NB, s.lab['dexc'], NB, s.lab['notyet']))
 
 
 # ---------------------------------------------------------------- マサキの パソコン（つれあるきの 番号）

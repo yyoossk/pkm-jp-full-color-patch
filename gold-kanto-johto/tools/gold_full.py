@@ -139,6 +139,7 @@ import gold_tutor; gold_tutor.MAPNAME.update({(m['group'], m['num']): m['name'] 
 import gold_tutor; _ltut = []; gold_tutor.install(E, g, _ltut)    # 第66弾：ジムの 案内の 人の 教え技
 import gold_p135; _fb135 = gold_p135.setup(E, g, MOD, VAN)    # 第135・136弾：マップを 移す 前の フック
 import gold_p137; _fb137 = gold_p137.setup(E)    # 第137弾：ポケモンタワー 2F の 座標イベント
+import gold_p138; _fb138 = gold_p138.setup(E)    # 第138弾：ポケモンタワー 7F・5F
 for nm, (W, at) in walks.items(): emit_map(E, W, at, nm, cm[nm]['hdr'], MOD, g, gm, cm)
 gold_tutor.native(E, g, MOD, cm, _ltut); print('\n'.join(_ltut))
 assert len(gold_tutor.TM_BALL_DONE) == len(gold_tutor.TM_BALLS), gold_tutor.TM_BALL_DONE    # 第131弾：20こ 全部
@@ -205,6 +206,7 @@ import gold_p131; _l131 = []; gold_p131.apply(g, _l131); print('\n'.join(_l131))
 import gold_p134; _l134 = []; _fb134 = E.next_bank; E.next_bank += 1; gold_p134.apply(g, _l134, _fb134); print('\n'.join(_l134))
 _l135 = []; gold_p135.apply(g, _l135); print('\n'.join(_l135))
 _l137 = []; gold_p137.apply(g, _l137); print('\n'.join(_l137))
+_l138 = []; gold_p138.apply(g, _l138); print('\n'.join(_l138))
 import gold_textwrap
 _lw = []; gold_textwrap.apply(g, _lw); print('\n'.join(_lw))
 s = (sum(g) - g[0x14E] - g[0x14F]) & 0xFFFF; g[0x14E] = s >> 8; g[0x14F] = s & 0xFF
