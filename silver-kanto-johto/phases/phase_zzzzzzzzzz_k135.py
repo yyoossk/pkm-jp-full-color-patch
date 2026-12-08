@@ -60,7 +60,7 @@ RED_COINS = [(0, 8, 10), (1, 16, 10), (3, 11, 20), (3, 14, 10), (4, 12, 10), (9,
 GAME_CORNER, ROOF_HOUSE, HOTEL, DOJO, FOREST = (21, 19), (26, 135), (26, 123), (25, 3), (26, 82)
 HIDEOUT = [(26, 19), (26, 20), (26, 21), (26, 22)]
 RAINBOW_BADGE = 0x25
-KID_PAL = bytes.fromhex('ff43ff432e010000')
+KID_PAL = bytes.fromhex('1f477f622e010000')   # 第137弾：はだ（人の 絵の はだ）・ベンチの ピンク・茶・黒（前は 顔が 白かった）
 SPIN = (0, 2, 1, 3)
 # ピカチュウ版の トキワの もりの 2人の 文（ピカチュウ版の ROM から。キットの p136_yellow.py）
 PK_TEXTS = [(bytes.fromhex('00c8b47fc8b44fb1c5c07f418590ae827fd3dfc3d9e657'), bytes.fromhex('00b3bf33bce2e3e7e658'),
@@ -561,10 +561,11 @@ def apply(rom, ctx):
             assert rom[p] == 0x68 and rom[p + 1] == 0 and rom[p + 4] == 0x90, rom[p:p + 5].hex()
             m_ = fo(b, r16(rom, p + 2)); e_ = rom.index(0x47, m_)
             mv = bytes(rom[m_:e_])
+            # 第137弾：turn_head と slide_step の くり返しは 1マス ごとに 止まって 向きが もどった → turn_in（回りながら 歩く 速さで 1マス）
             out = bytearray()
             for i, x in enumerate(mv):
                 assert 0x18 <= x <= 0x1B, hex(x)
-                out += bytes([SPIN[i % 4], x])
+                out.append(0x24 + (x - 0x18))
             rom[p + 2:p + 4] = w16(bk.put(bytes(out) + b'\x47')); nsp += 1
     gt = info['gio_tail'] - fo(0x7A, 0x4000) + fo(COPY7A, 0x4000)
     assert rom[gt:gt + 2] == bytes([0x49, 0x6D])

@@ -20,7 +20,7 @@ AKAFC = os.environ.get('AKAFC', '/home/claude/in/aka/akafc.gbc')
 AB, MUSIC, FREE, CALL = 0x3A, 0x506E, 0x7FB7, 0x4B39
 DB, TB = 0xF0, 0xF1                     # 曲の データ / 表と 関数
 BUF = 0xC6FC
-FIRST, LAST = 0x5D, 0x6D
+FIRST, LAST = 0x5D, 0x6E
 RED = {2: 0x6F31, 0x1F: 0x6EC2}          # 赤フルカラーの 音の バンクの 見出しの はじめ（SFX_Headers_N）
 KITS = {0: {i: i for i in range(1, 13)}, 1: {i: i - 7 for i in range(8, 20)}}
 # 曲番号: (赤の バンク, 見出しの 位置（はじめから）, ドラムの 組)
@@ -28,7 +28,38 @@ NEW = {0x63: ('CITIES2', 2, 0x252, 0), 0x65: ('CINNABAR', 2, 0x264, 0), 0x66: ('
        0x67: ('SAFARI_ZONE', 2, 0x2AC, 0), 0x68: ('ROUTES2', 2, 0x2CA, 0),
        0x69: ('OAKS_LAB', 0x1F, 0x264, 0), 0x6A: ('DUNGEON1', 0x1F, 0x29D, 1),
        0x6B: ('CINNABAR_MANSION', 0x1F, 0x2C1, 1), 0x6C: ('POKEMON_TOWER', 0x1F, 0x2CD, 0),
-       0x6D: ('SILPH_CO', 0x1F, 0x2D6, 0)}
+       0x6D: ('SILPH_CO', 0x1F, 0x2D6, 0),
+       0x6E: ('LAVENDER', 2, 0x279, 0)}       # 第137弾：シオンタウン（金銀の 曲 $0E は イントロ だけ 赤と 同じ）
+# 第137弾：赤の シオンと タワーの チャンネル3 は「5番の 波形」（波形の 表の 後ろの データ）。$3A:$4275 の ld de, WaveSamples を
+# 使って いない 命令 $EE（$3A:$483E、53 バイト）の 所に 置いた 選ぶ 処理から 読み、波形 10 / 11 ＝ 赤の バンク 2 / $1F の 5番の 写し。
+WAVE_LD, WAVES, MUSIC_EE, MUSIC_EE_LEN = 0x4275, 0x4DB2, 0x483E, 0x35
+RED_WAVE0 = {0x02: 0x72A1, 0x1F: 0x7232}
+WAVE_ID = {0x02: 10, 0x1F: 11}
+WAVE5_SONGS = (0x6C, 0x6E)
+
+
+def waves(rom, F):
+    o = fo(AB, WAVE_LD); assert rom[o:o + 4] == bytes([0x11, WAVES & 0xFF, WAVES >> 8, 0x19]), rom[o:o + 4].hex()
+    e = fo(AB, MUSIC_EE); assert rom[e:e + 6] == bytes.fromhex('fa99c1e6035f'), rom[e:e + 6].hex()
+    assert bytes(rom[fo(AB, 0x4000):fo(AB, 0x8000)]).count(bytes([MUSIC_EE & 0xFF, MUSIC_EE >> 8])) == 1
+    cw = MUSIC_EE + 15
+    code = bytes([0x7D, 0xFE, 0xA0, 0x30, 0x05, 0x11, WAVES & 0xFF, WAVES >> 8, 0x19, 0xC9,
+                  0x11, (cw - 0xA0) & 0xFF, (cw - 0xA0) >> 8, 0x19, 0xC9])
+    data = b''
+    for b in (0x02, 0x1F):
+        w_ = fo(b, RED_WAVE0[b]); assert F[w_:w_ + 8] == bytes([0x02, 0x46, 0x8A, 0xCE, 0xFF, 0xFE, 0xED, 0xDC])
+        data += F[w_ + 80:w_ + 96]
+    blob = code + data; assert len(blob) <= MUSIC_EE_LEN
+    rom[e:e + MUSIC_EE_LEN] = blob + bytes(MUSIC_EE_LEN - len(blob))
+    rom[o:o + 4] = bytes([0xCD, MUSIC_EE & 0xFF, MUSIC_EE >> 8, 0x00])
+
+
+def red_wave5(song, bank):
+    n = 0
+    for a, (ch, raw, k) in list(song.ins.items()):
+        if ch == 2 and k == 'notetype' and raw[1] & 15 == 5:
+            song.ins[a] = (ch, bytes([raw[0], raw[1] & 0xF0 | WAVE_ID[bank]]) + raw[2:], k); n += 1
+    return n
 GS = {'ROUTES1': 2, 'ROUTES3': 3, 'ROUTES4': 4, 'CITIES1': 21, 'CELADON': 22, 'VERMILION': 62, 'LAVENDER': 14,
       'PALLET_TOWN': 28, 'GYM': 27, 'POKECENTER': 9, 'INDIGO_PLATEAU': 70, 'GAME_CORNER': 18, 'DUNGEON2': 0x52,
       'DUNGEON3': 16}
@@ -180,6 +211,7 @@ def apply(rom, ctx):
         hdr = RED[bank] + off
         h0 = F[fo(bank, hdr)]; assert h0 & 0x3F == 0 and (h0 >> 6) in (2, 3), (nm, hex(h0))
         s = Song(F, bank, hdr, KITS[kit], kit)
+        if mid in WAVE5_SONGS: assert red_wave5(s, bank) > 0, nm
         h, data = s.build(a); assert a + len(data) <= 0x8000, nm
         rom[fo(DB, a):fo(DB, a) + len(data)] = data; a += len(data)
         tab[mid] = bytes([DB]) + w(h)
@@ -205,12 +237,14 @@ def apply(rom, ctx):
     stub = bytes([0x3E, TB, 0x21]) + w(FN) + bytes([0xCF, 0xC9])
     rom[m:m + 15] = stub + bytes(15 - len(stub))
     rom[o + 1:o + 3] = w(FREE)
+    waves(rom, F)
     # 5. マップの 曲
     gt = fo(0x25, 0x40ED); n = 0
     for g, mm, old, rn, rs in MAPS:
         hp = fo(0x25, r16(rom, gt + 2 * (g - 1))) + 9 * (mm - 1)
         assert rom[hp + 6] == old, (g, mm, rom[hp + 6], old)
         rom[hp + 6] = GS[rs]; n += 1
+    # （シオンタウンの マップの 曲 $0E → $6E は phase_zzzzzzzzzzz_k137 で。あとの phase が 曲を 書くので）
     log.append('カントーの 曲を 赤と 同じに：%d マップ。赤の 曲 %d つを $%02X に（%d バイト）、曲の 表を $%02X に のばした'
                % (n, len(NEW), DB, a - 0x4000, TB))
     return rom
