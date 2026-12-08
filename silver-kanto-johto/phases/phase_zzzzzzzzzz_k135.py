@@ -92,8 +92,10 @@ class Bank:
                 h, ao = TU.header(rom, G, M); sp, ep = r16(rom, ao + 7), r16(rom, ao + 9)
                 s.used += TU.used_ranges(rom, b, sp, TU.read_events(rom, b, ep))
     def put(s, data):
-        o = TU.find_gap(s.used, s.b, len(data) + 2) + 1
-        assert not any(s.rom[o:o + len(data)])
+        while True:
+            o = TU.find_gap(s.used, s.b, len(data) + 2) + 1
+            if not any(s.rom[o - 1:o + len(data) + 1]): break
+            s.used.append((o - 1, o + len(data) + 1))        # 使って いる のに 知らなかった 所（あとから 置いた データ）
         s.rom[o:o + len(data)] = data; s.used.append((o, o + len(data)))
         return 0x4000 + o % 0x4000
 
