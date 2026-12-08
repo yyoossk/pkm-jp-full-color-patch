@@ -455,7 +455,7 @@ def spinners(g, log, M, keys):
             e = g.index(0x47, m); mv = bytes(g[m:e])
             if not mv or not all(0x18 <= v <= 0x1B for v in mv): continue
             new = bytearray()
-            for k, v in enumerate(mv): new += bytes([(0, 2, 1, 3)[k % 4], v])
+            for k, v in enumerate(mv): new += bytes([0x24 + v - 0x18])     # 第137弾：turn_in（回りながら すべる、止まらない）
             new += b'\x47'
             if len(new) <= e + 1 - m and False: pass
             # 新しい 動きは 同じ バンクの あきが ないので スクリプトごと NB に：applymovement / end
@@ -465,7 +465,7 @@ def spinners(g, log, M, keys):
             sc = put_nb(g, b)
             g[p:p + 4] = bytes([0x04, NB]) + w16(sc.lab['s']); g[p + 4] = 0x90
             done.add(m); n += 1
-    log.append('矢印の パネル：1マスごとに 向きを かえて 運ぶ（%d こ、%s）' % (n, ' '.join('%d:%d' % k for k in keys)))
+    log.append('矢印の パネル：回りながら 運ぶ（turn_in）（%d こ、%s）' % (n, ' '.join('%d:%d' % k for k in keys)))
     return n
 
 
