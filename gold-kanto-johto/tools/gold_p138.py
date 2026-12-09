@@ -113,6 +113,7 @@ FW_DESIRED, FW_INDEX, FW_UPDATE = 0x48B7, 0x41AF, 0x49F3
 OPTIONS2, HIDE_BIT, W_FW_BALL, SCRIPT_VAR = 0xD1B0, 7, 0xD784, 0xD165
 SFX_FULL_HEAL = 0x05
 HEAL = 0x4100
+HEAL_LAB = {}
 
 
 def bank_tail(g, b):
@@ -150,6 +151,7 @@ def heal(g, log):
     s.raw(bytes([0x04, STD, 0xD8, 0x40]))
     d = s.done(); o = fo(NB, HEAL); assert HEAL + len(d) <= 0x4200 and not any(g[o:o + len(d)]); g[o:o + len(d)] = d
     g[j + 1] = NB; g[j + 2:j + 4] = w16(s.lab['scr'])
+    HEAL_LAB.update(s.lab)
     log.append('ポケモンセンター：回復 アニメの 間 つれあるきは ボールへ（$D1B0 bit 7、Fw_Desired の フック 79:%04X、%02X:%04X）、'
                '「みない」は SFX_FULL_HEAL' % (hook, NB, s.lab['scr']))
 
