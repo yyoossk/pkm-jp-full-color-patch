@@ -31,7 +31,7 @@ DOWN, UP, LEFT, RIGHT = 0, 1, 2, 3
 STEP = {DOWN: 0x0C, UP: 0x0D, LEFT: 0x0E, RIGHT: 0x0F}
 
 
-def rival(rom, log):
+def rival(rom, log, ctx=None):
     h, ao = TU.header(rom, *TOWER2F); sb = rom[ao + 6]; assert sb == 0x7B
     ev = TU.read_events(rom, sb, r16(rom, ao + 9))
     assert ev['coords'] == [] and len(ev['objects']) == 2
@@ -58,6 +58,7 @@ def rival(rom, log):
         ev['coords'].append(bytes([0xFF, y, x, 0]) + w16(S[lab]) + b'\0\0')
     data = TU.build_events(ev); ea = bk.put(data); rom[ao + 9:ao + 11] = w16(ea)
     rom[o + 10:o + 13] = bytes([0x03]) + w16(aft)
+    if ctx is not None: ctx['k137_rival'] = {'jmp': AFTER + 10, 'aft': aft}
     log.append('第137弾 2：タワー 2F の シゲル：(15,5)・(14,6) の 座標イベント、戦いの あと 歩いて 去る（$7B:$%04X）' % aft)
 
 
@@ -235,7 +236,7 @@ def apply(rom, ctx):
     log = ctx.setdefault('log', [])
     lavender(rom, log)
     hotel_anim(rom, log)
-    rival(rom, log)
+    rival(rom, log, ctx)
     dojo(rom, log)
     bag(rom, log)
     icons(rom, log)

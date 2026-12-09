@@ -39,7 +39,7 @@ JESSIE, JAMES = 2, 3
 DOWN, UP, LEFT, RIGHT = 0, 1, 2, 3
 
 
-def tower(rom, log):
+def tower(rom, log, ctx=None):
     bk = K5.Bank(rom, SB)
     h, ao = TU.header(rom, *T7F); assert rom[ao + 6] == SB
     ev = TU.read_events(rom, SB, r16(rom, ao + 9))
@@ -52,13 +52,14 @@ def tower(rom, log):
     def far(b_, a_): return bytes([0x04, b_]) + w16(a_)
     ce = cb.put(b'\x90')
     m4 = cb.put(bytes([0x0C, 0x0C, 0x0C, 0x0C, 0x47])); m3 = m4 + 1
-    S = {}
+    S = {}; JJS = {}
     for lab, jess, jam, jface, mface, pface in (('cL', m3, m4, DOWN, LEFT, UP), ('cR', m4, m3, RIGHT, DOWN, LEFT)):
         a_ = cb.put(bytes([0x31]) + w16(EV_JJ) + bytes([0x09]) + w16(ce) +
                     bytes([0x7E, MUS_ROCKET, 0x00, 0x75, 0, UP,
                            0x68, JESSIE]) + w16(jess) + bytes([0x68, JAMES]) + w16(jam) +
                     bytes([0x75, JESSIE, jface, 0x75, JAMES, mface, 0x75, 0, pface]) + far(SB, JJ))
         S[lab] = bk.put(far(K5.CODE, a_))
+        JJS[lab] = (S[lab], a_, jess, jam)
     fn = cb.put(bytes([0x31]) + w16(EV_JJ) + bytes([0x08, 0, 0, 0x33]) + w16(EV_FUJI_GONE) + far(SB, FUJI_OLD) + far(SB, JJ))
     o_ = fo(K5.CODE, fn); rom[o_ + 4:o_ + 6] = w16(fn + 13)
     fuji = bk.put(far(K5.CODE, fn))
@@ -66,6 +67,11 @@ def tower(rom, log):
         ev['coords'].append(bytes([0xFF, y, x, 0]) + w16(S[lab]) + b'\0\0')
     o = bytearray(ob[2]); o[9:11] = w16(fuji); o[11:13] = w16(EV_FUJI_GONE); ev['objects'][2] = bytes(o)
     rom[ao + 9:ao + 11] = w16(bk.put(TU.build_events(ev)))
+    if ctx is not None:      # 第139弾：2人が 歩く マス（ムサシ・コジロウの 位置から 下へ 3／4 歩）
+        js, jm = ob[0], ob[1]
+        def walk(o_, n): return [(o_[2] - 4, o_[1] - 4 + k) for k in range(1, n + 1)]
+        ctx['k138_jj'] = {x: (JJS[lab][0], JJS[lab][1], walk(js, 3 if JJS[lab][2] == m3 else 4) + walk(jm, 3 if JJS[lab][3] == m3 else 4))
+                          for x, lab in ((10, 'cL'), (11, 'cR'))}
     # 5F：結界の スクリプト
     zo = fo(SB, ZONE_OLD)
     old = bytes([0x31]) + w16(EV_ZONE) + bytes([0x09]) + w16(ZONE_OLD + 18) + bytes([0x33]) + w16(EV_ZONE) + bytes([0x47, 0x4C]) + w16(ZONE_TEXT) + \
@@ -101,7 +107,7 @@ SCRIPT_VAR = 0xD165
 SFX_FULL_HEAL = 0x05
 
 
-def heal(rom, log):
+def heal(rom, log, ctx=None):
     j = fo(STD, 0x40BE); assert rom[j] == 0x04 and rom[j + 1] == FB
     base = r16(rom, j + 2); s = fo(FB, base)
     assert rom[s] == 0x0E and rom[s + 1] == FB and rom[s + 4] == 0x09, rom[s:s + 8].hex()
@@ -116,19 +122,22 @@ def heal(rom, log):
     hk = fb.put(bytes([0xFA]) + w16(HIDE) + bytes([0xA7, 0x20, 0x04, 0xF0, 0xE8, 0xA7, 0xC9, 0xAF, 0xC9]))
     rom[d:d + 3] = bytes([0xCD]) + w16(hk)
     b = K5.Bank(rom, FB)
-    upd = b.put(bytes([0x3E, FW_BANK, 0x21]) + w16(FW_UPDATE) + bytes([0xCF, 0xFA]) + w16(W_FW_BALL) +
+    upd = b.put(bytes([0x3E, 0x25, 0x21, 0x10, 0x7E, 0xCF,                       # 第139弾：人を 動かし（$25:$7E10）
+                       0x21, 0xDF, 0xCF, 0x7E, 0xF5, 0xCB, 0xC6, 0xCD, 0x1C, 0x19,  # wVramState bit0 を 立てて UpdateSprites
+                       0xF1, 0xEA, 0xDF, 0xCF, 0xFA]) + w16(W_FW_BALL) +
                 bytes([0x3D, 0xFE, 0x02, 0x9F, 0xE6, 0x01, 0xEA]) + w16(SCRIPT_VAR) + b'\xC9')
     on = b.put(bytes([0x3E, 0x01, 0xEA]) + w16(HIDE) + bytes([0xC3]) + w16(upd))
     off = b.put(bytes([0xAF, 0xEA]) + w16(HIDE) + b'\xC9')
     # みる：callasm on / .l: pause 1 / callasm upd / iftrue .l（ボールの アニメが 終わるまで）/ 回復の アニメ / 戻る
     watch = b.put(bytes([0x0E, FB]) + w16(on) + bytes([0x8A, 0x01, 0x0E, FB]) + w16(upd) + bytes([0x09, 0, 0]) + anim + bytes([0x04, STD, 0xD8, 0x40]))
-    o = fo(FB, watch + 4 + 6); rom[o:o + 2] = w16(watch + 4)
+    o = fo(FB, watch + 4 + 7); assert rom[o - 1] == 0x09; rom[o:o + 2] = w16(watch + 4)   # iftrue の 行き先（第139弾で 直した：前は 命令を こわして いた）
     # みない：HealParty / playsound SFX_FULL_HEAL / waitsfx
     fast2 = b.put(bytes([0x0F]) + w16(SP_HEAL) + bytes([0x84, SFX_FULL_HEAL, 0x00, 0x85, 0x04, STD, 0xD8, 0x40]))
     new = b.put(bytes([0x0E, FB]) + w16(get_var) + bytes([0x09]) + w16(fast2) + bytes([0x03]) + w16(watch))
     rom[j + 2:j + 4] = w16(new)
     end = b.put(bytes([0x0E, FB]) + w16(off) + bytes([0x8A, 0x0A, 0x53, 0x49, 0x75, 0x00, 0x00, 0x90]))
     rom[e + 2:e + 4] = w16(end)
+    if ctx is not None: ctx['k138_heal'] = {'bank': FB, 'on': on, 'off': off, 'upd': upd}
     log.append('第138弾 2：ポケモンセンター（みる：連れ歩きを ボールに、みない：SFX_FULL_HEAL）$%02X:$%04X' % (FB, new))
 
 
@@ -208,8 +217,8 @@ SCRIPT_VAR = 0xD165
 
 def apply(rom, ctx):
     log = ctx.setdefault('log', [])
-    tower(rom, log)
-    heal(rom, log)
+    tower(rom, log, ctx)
+    heal(rom, log, ctx)
     coins(rom, log)
     dojo(rom, log)
     return rom
