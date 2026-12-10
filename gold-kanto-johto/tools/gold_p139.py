@@ -42,7 +42,7 @@ def put(g, data, lim=0x8000):
 
 def bank_tail(g, b):
     e = (b + 1) * 0x4000
-    while g[e - 1] == 0: e -= 1
+    while e > b * 0x4000 and g[e - 1] == 0: e -= 1
     return e
 
 

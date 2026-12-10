@@ -141,6 +141,7 @@ import gold_p135; _fb135 = gold_p135.setup(E, g, MOD, VAN)    # 第135・136弾�
 import gold_p137; _fb137 = gold_p137.setup(E)    # 第137弾：ポケモンタワー 2F の 座標イベント
 import gold_p138; _fb138 = gold_p138.setup(E)    # 第138弾：ポケモンタワー 7F・5F
 import gold_p139; _fb139 = gold_p139.setup(E)    # 第139弾：ゲート・15番道路 ゲート 2階
+import gold_p140; _fb140 = gold_p140.setup(E)    # 第140弾：19番道路の 家・セキチク
 for nm, (W, at) in walks.items(): emit_map(E, W, at, nm, cm[nm]['hdr'], MOD, g, gm, cm)
 gold_tutor.native(E, g, MOD, cm, _ltut); print('\n'.join(_ltut))
 assert len(gold_tutor.TM_BALL_DONE) == len(gold_tutor.TM_BALLS), gold_tutor.TM_BALL_DONE    # 第131弾：20こ 全部
@@ -209,6 +210,7 @@ _l135 = []; gold_p135.apply(g, _l135); print('\n'.join(_l135))
 _l137 = []; gold_p137.apply(g, _l137); print('\n'.join(_l137))
 _l138 = []; gold_p138.apply(g, _l138); print('\n'.join(_l138))
 _l139 = []; gold_p139.apply(g, _l139); print('\n'.join(_l139))
+_l140 = []; gold_p140.apply(g, _l140); print('\n'.join(_l140))
 import gold_textwrap
 _lw = []; gold_textwrap.apply(g, _lw); print('\n'.join(_lw))
 s = (sum(g) - g[0x14E] - g[0x14F]) & 0xFFFF; g[0x14E] = s >> 8; g[0x14F] = s & 0xFF
