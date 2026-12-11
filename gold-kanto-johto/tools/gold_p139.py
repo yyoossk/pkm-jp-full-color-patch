@@ -95,7 +95,7 @@ def gate_apply(g, log):
     s = S(0x4100)
     def fwt(a): s.raw(bytes([0x4B, tb]) + w16(a))
     s.L('cn'); s.op('readvar', 0x09); s.op('ifnotequal', UP, 'nop')
-    s.op('checkflag', (boulder,)); s.op('iftrue', 'nop')
+    s.op('checkflag', (boulder,)); s.op('iftrue', 'cn_y')
     s.op('turnobject', 5, DOWN); s.op('opentext'); fwt(gno); s.op('waitbutton'); s.op('closetext')
     s.op('applymovement', 0, 'mv_down'); s.op('end')
     s.L('tn'); s.op('faceplayer'); s.op('opentext'); s.op('checkflag', (boulder,)); s.op('iftrue', 'tn_y')
@@ -103,7 +103,7 @@ def gate_apply(g, log):
     s.L('tn_y'); fwt(gyes); s.op('waitbutton'); s.op('closetext'); s.op('end')
     s.L('cs'); s.op('readvar', 0x09); s.op('ifnotequal', DOWN, 'nop')
     s.op('checkevent', (EV_ARRIVED,)); s.op('iftrue', 'nop')
-    s.op('turnobject', 2, RIGHT); s.op('opentext'); s.op('scall', 'jt'); s.op('closetext')
+    s.op('turnobject', 2, RIGHT); s.op('turnobject', 0, LEFT); s.op('opentext'); s.op('scall', 'jt'); s.op('closetext')
     s.op('applymovement', 0, 'mv_up'); s.op('end')
     s.L('jt'); s.op('checkevent', (EV_KANTO_HOF,)); s.op('iftrue', 'jt2')
     s.op('writetext', 'tj1'); s.op('waitbutton'); s.op('end')
@@ -111,6 +111,8 @@ def gate_apply(g, log):
     s.L('ts'); s.op('faceplayer'); s.op('opentext'); s.op('checkevent', (EV_ARRIVED,)); s.op('iftrue', 'ts_y')
     s.op('scall', 'jt'); s.op('closetext'); s.op('end')
     s.L('ts_y'); s.op('writetext', 'tgate'); s.op('waitbutton'); s.op('closetext'); s.op('end')
+    s.L('cn_y'); s.op('checkevent', (c2g.EV_P141[0],)); s.op('iftrue', 'nop'); s.op('setevent', (c2g.EV_P141[0],))
+    s.op('turnobject', 5, DOWN); s.op('opentext'); fwt(gyes); s.op('waitbutton'); s.op('closetext'); s.op('end')   # 第141弾：はじめて バッジで 通る ときも 赤の 文（2回目から 素通り、フラグ EV_P141）
     s.L('nop'); s.op('end')
     s.L('mv_up'); s.raw(b'\x0d\x47')
     s.L('mv_down'); s.raw(b'\x0c\x47')
@@ -237,7 +239,9 @@ def follow(g, log):
         bytes([0xF1, 0xEA]) + w16(W_VRAM_STATE)
     b += bytes([0xFA]) + w16(W_FW_BALL) + bytes([0x3D, 0xFE, 0x02, 0x9F, 0xE6, 0x01, 0xEA]) + w16(SCRIPT_VAR) + b'\xC9'
     upd2 = put(g, bytes(b))
+    HOLD['upd2'] = upd2
     on2 = put(g, bytes([0x21]) + w16(gold_p138.OPTIONS2) + bytes([0xCB, 0xC6 | gold_p138.HIDE_BIT << 3, 0xC3]) + w16(upd2))
+    HOLD['on2'] = on2
     # 第138弾の 回復の スクリプトの callasm
     H = gold_p138.HEAL_LAB; nb8 = gold_p138.NB; n = 0
     for old, new in ((H['upd'], upd2), (H['on'], on2)):
@@ -294,6 +298,7 @@ def follow(g, log):
 
 # ---------------------------------------------------------------- 図鑑の ページ
 H_SCX, H_SCY, H_BGMAPMODE = 0xD1, 0xD2, 0xD6
+W_BGMAP_ANCHOR = 0xD04D
 FADE_TO_MENU, EXIT_ALL = 0x2BCA, 0x2BEE
 EXIT_BODY = bytes.fromhex('cdab33cd9c1bcd432ccd1c19cd130d0609cde534cdb8333e2321c541cfcd602fc9')
 OLD = bytes.fromhex('cdca2bfa65d1ea43d13e3e216979cfcdee2bc9')
@@ -312,7 +317,8 @@ def dex(g, log):
     b += [0xAF, 0xE0, 0x4F]
     b += [0xAF, 0xE0, H_SCX, 0x3E, 0xFC, 0xE0, H_SCY]
     b += [0xFA, 0x65, 0xD1, 0xEA, 0x43, 0xD1, 0x3E, 0x3E, 0x21, 0x69, 0x79, 0xCF]
-    b += [0xF1, 0xE0, H_SCY, 0xF1, 0xE0, H_SCX]
+    b += [0xF1, 0xF1, 0xAF, 0xE0, H_SCX, 0xE0, H_SCY, 0xEA, W_BGMAP_ANCHOR & 0xFF, W_BGMAP_ANCHOR >> 8,
+          0x3E, 0x98, 0xEA, (W_BGMAP_ANCHOR + 1) & 0xFF, (W_BGMAP_ANCHOR + 1) >> 8]   # 第141弾：hSCX＝hSCY＝0・wBGMapAnchor＝$9800
     # ExitAllMenus（EnableSpriteUpdates を UpdateSprites の 前に）
     b += c(0x33AB) + c(0x1B9C) + c(0x2C43) + c(0x2F60) + c(0x191C) + c(0x0D13)
     b += [0x06, 0x09] + c(0x34E5) + c(0x33B8) + [0x3E, 0x23, 0x21, 0xC5, 0x41, 0xCF] + c(0x2F60)

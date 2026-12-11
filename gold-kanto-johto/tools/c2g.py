@@ -55,6 +55,8 @@ EV_P135 = [EV_POOL.pop() for _ in range(14)]
 EV_P138 = [EV_POOL.pop() for _ in range(2)]
 # 第140弾：セキチクの ポケモンセンターの アンズの まねの 子を かくす
 EV_P140 = [EV_POOL.pop() for _ in range(1)]
+# 第141弾：22番道路の ゲートの 北を バッジで 1度 通った
+EV_P141 = [EV_POOL.pop() for _ in range(1)]
 
 # 金に ない もの の かわり
 ENGINE_ALIAS = {'ENGINE_PLAYER_IS_FEMALE': 'ENGINE_UNUSED_STATUSFLAGS2_3', 'ENGINE_MOBILE_SYSTEM': 'ENGINE_UNUSED_STATUSFLAGS2_3'}   # 金に 女の子は いない（いつも 立たない フラグ）
