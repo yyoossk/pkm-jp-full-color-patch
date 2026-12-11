@@ -68,14 +68,15 @@ def gate(rom, log):
     rf = lambda: a.db(0x1C, 0x09)                                    # readvar VAR_FACING
     # 北：グレーバッジ
     a.label('cn'); rf(); a.db(0x07, UP, 'nop')                       # ifnotequal UP
-    a.db(0x34, w16(ENGINE_BOULDER), 0x09, 'nop')
+    a.db(0x34, w16(ENGINE_BOULDER), 0x09, 'cn_y')                  # 第141弾：持って いれば 初めての ときだけ 赤の 文 → シーン 2
     a.db(0x75, 4, DOWN, 0x47, 0x4C, w16(GNO), 0x53, 0x49, 0x68, 0, 'mv_down', 0x90)
+    a.label('cn_y'); a.db(0x47, 0x4C, w16(GYES), 0x53, 0x49, 0x14, 2, 0x90)
     a.label('tn'); a.db(0x6A, 0x47, 0x34, w16(ENGINE_BOULDER), 0x09, 'tn_y', 0x4C, w16(GNO), 0x53, 0x49, 0x90)
     a.label('tn_y'); a.db(0x4C, w16(GYES), 0x53, 0x49, 0x90)
     # 南：ジョウトに 着くまで
     a.label('cs'); rf(); a.db(0x07, DOWN, 'nop')
     a.db(0x31, w16(EV_ARRIVED), 0x09, 'nop')
-    a.db(0x75, 1, RIGHT, 0x47, 0x00, 'jt', 0x49, 0x68, 0, 'mv_up', 0x90)
+    a.db(0x75, 1, RIGHT, 0x75, 0, LEFT, 0x47, 0x00, 'jt', 0x49, 0x68, 0, 'mv_up', 0x90)   # 第141弾：サトシも 見張りの 方へ
     a.label('jt'); a.db(0x31, w16(EV_KANTO_HOF), 0x09, 'jt2', 0x4C, 'tj1', 0x53, 0x90)
     a.label('jt2'); a.db(0x4C, 'tj2', 0x53, 0x90)
     a.label('ts'); a.db(0x6A, 0x47, 0x31, w16(EV_ARRIVED), 0x09, 'ts_y', 0x00, 'jt', 0x49, 0x90)
@@ -90,8 +91,11 @@ def gate(rom, log):
     o = bytearray(ob0); o[9:11] = w16(st['ts']); ev['objects'][0] = bytes(o)
     ev['objects'].append(bytes([0x43, 2 + 4, 11 + 4, 0x08, 0x00, 0xFF, 0xFF, 0x00, 0x00]) + w16(st['tn']) + b'\xff\xff')
     cs = [(3, x, 'cn') for x in range(8, 12)] + [(11, 10, 'cs')]
-    ev['coords'] = [bytes([sc, y, x, 0]) + w16(st[l]) + b'\0\0' for sc in (0, 1) for y, x, l in cs]
+    ev['coords'] = [bytes([sc, y, x, 0]) + w16(st[l]) + b'\0\0' for sc in (0, 1) for y, x, l in cs] + \
+                   [bytes([2, 11, 10, 0]) + w16(st['cs']) + b'\0\0']        # 第141弾：シーン 2 ＝ 北は すんだ
     rom[ao + 9:ao + 11] = w16(b71.put(TU.build_events(ev)))
+    mo = fo(sb, r16(rom, ao + 7)); assert rom[mo] == 2 and rom[mo + 9] == 0, rom[mo:mo + 10].hex()
+    rom[ao + 7:ao + 9] = w16(b71.put(bytes(rom[mo:mo + 1 + 8]).replace(b'\x02', b'\x03', 1) + bytes(rom[mo + 5:mo + 9]) + b'\x00'))
     log.append('第139弾 1：22番道路の ゲート（北：グレーバッジ・見張り (11,2)、南：ジョウトに 着くまで 止める）$72:%04X' % L['cn'])
 
 
