@@ -108,12 +108,16 @@ def red_learners(move):
     return sorted(out)
 
 
+EXTRA_MOVES = ['DRAGON_RAGE', 'SUBSTITUTE']    # 第143弾：ゲームコーナーの 景品（赤の わざマシン23・50）
+
+
 def all_moves():
     L = [g[3] for g in GYMS]
     for _, _, teach, _ in NPCS: L += [t[1] for t in teach]
     L = L + [MTMOON_BALL[2]]                   # 第128弾（さいごに 足す：ほかの わざの 表の 順は かわらない）
     for b in TM_BALLS:                         # 第131弾
         if b[2] not in L: L.append(b[2])
+    L += [m for m in EXTRA_MOVES if m not in L]   # 第143弾
     return L
 
 

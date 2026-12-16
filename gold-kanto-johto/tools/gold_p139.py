@@ -81,9 +81,10 @@ def gate_setup():
         n = bytearray(objs[0]); n[1], n[2] = 2 + 4, 11 + 4; n[3] = 0x08; n[9:11] = w16(stub(G_TN)); n[11:13] = w16(0xFFFF)
         objs.append(n)
         cn, cs = stub(G_CN), stub(G_CS)
-        coords[:] = [bytes([0xFF, 3, x, 0]) + w16(cn) + b'\0\0' for x in range(8, 12)] + \
+        # 第142弾：見張りと 同じ 2行目（もとは 3行目 x 8〜11。見張りの (11,2) の かわりに (10,2) を もう 1つ）
+        coords[:] = [bytes([0xFF, 2, x, 0]) + w16(cn) + b'\0\0' for x in (8, 9, 10, 10)] + \
                     [bytes([0xFF, 11, 10, 0]) + w16(cs) + b'\0\0']
-        LOG.append('チャンピオンロードの ゲート：北に 見張り (11,2)・3行目の 座標イベント、南 (10,11) は $34C まで 止める（%02X）' % gb)
+        LOG.append('チャンピオンロードの ゲート：北に 見張り (11,2)・2行目の 座標イベント、南 (10,11) は $34C まで 止める（%02X）' % gb)
     chain(GATE, f)
 
 
@@ -257,6 +258,7 @@ def follow(g, log):
         0x11, 0x10, 0x00, 0x19, 0x4E, 0x23, 0x46, 0xE1,
         0x2A, 0xFE, 0xFF, 0x28, 0x0B, 0xB9, 0x2A, 0x20, 0xF7, 0xB8, 0x20, 0xF4,
         0x3E, 0x01, 0x18, 0x01, 0xAF, 0xEA]) + w16(SCRIPT_VAR) + b'\xC9')
+    HOLD['chk'] = chk
 
     def lst(tiles):
         l = put(g, b''.join(bytes([x + 4, y + 4]) for x, y in tiles) + b'\xff')

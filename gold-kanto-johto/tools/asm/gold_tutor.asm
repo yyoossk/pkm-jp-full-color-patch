@@ -124,11 +124,13 @@ CanLearnHook:
 	inc c
 	jr .find
 .found
-	ld a, c
-	swap a                           ; ×16
-	ld l, a
+	ld l, c                          ; 第143弾：×32（swap は 16番目から くずれて いた：第131弾の わざの 表が ずれていた）
 	ld h, 0
-	add hl, hl                       ; ×32
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
 	ld de, TutorCompat
 	add hl, de
 	ld a, [wCurPartySpecies]
