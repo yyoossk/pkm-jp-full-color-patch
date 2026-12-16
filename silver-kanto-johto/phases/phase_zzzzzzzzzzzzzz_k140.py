@@ -93,7 +93,7 @@ def fuchsia(rom, log):
     ev = TU.read_events(rom, msb, r16(rom, ao + 9))
     ii = [i for i, o in enumerate(ev['objects']) if o[0] == 0xFC]; assert len(ii) == 1
     o = bytearray(ev['objects'][ii[0]]); o[11:13] = w16(FLAG_IMP_HIDE); ev['objects'][ii[0]] = bytes(o)
-    imp_id = ii[0] + 1
+    imp_id = ii[0] + 2                                   # 第142弾：銀の マップの 人の 番号は 表の n番め＋2
     # $78 は いっぱい：イベントは その場で（フラグだけ）、マップの スクリプトも その場で
     #   [シーン 1（$7FF0 → $9E:$5D86 ＝ end）, コールバック 0] → [シーン 0, コールバック 1（OBJECTS、$7FF0 → $A1 へ farsjump）]
     eo = fo(msb, r16(rom, ao + 9)); i = rom.find(ev['objects'][ii[0]][:11], eo); assert 0 < i - eo < 0x60

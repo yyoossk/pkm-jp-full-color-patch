@@ -160,7 +160,7 @@ def outside(px):
 def eyes(px):
     res = []
     for c in comps(px, 1):
-        if len(c) > 2 or max(y for x, y in c) >= 10: continue
+        if len(c) > 2 or max(y for x, y in c) >= 10 or max(x for x, y in c) >= 9: continue   # 第142弾：頭の 前（左）半分 だけ
         nb = set()
         for x, y in c:
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):

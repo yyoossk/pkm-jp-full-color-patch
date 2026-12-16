@@ -376,6 +376,7 @@ def apply(rom, ctx):
     S.append(open(os.path.join(H, 'src', 'kantotutor.inc'), encoding='utf-8').read())
     allmv = [g[4] for g in GYMS] + [m for _, t in NPCS for _, m, _ in t] + ['WATER_GUN']
     allmv += [m for _, _, m in TM_BALLS if m not in allmv]
+    allmv += [m for m in ('DRAGON_RAGE', 'SUBSTITUTE') if m not in allmv]      # 第143弾：ゲームコーナーの 景品
     S.append('KT_RedTable:')
     for k, m in enumerate(allmv): S.append('\tdb %s\n\tdw KT_RedList_%d' % (m, k))
     S.append('\tdb 0')
