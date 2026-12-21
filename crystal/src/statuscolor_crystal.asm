@@ -270,6 +270,16 @@ SC_MakeGlyphs:
 	pop bc
 	dec b
 	jr nz, .char
+	; つぎの タイル（バンク1 $7f）は 白に（戦闘の 画面の 色を きめる とき、まだ HP の わくが かかれて いない
+	; 空白（$7f）の ますを 先に 6本目＋バンク1 に する ため。StatusColor_BattleLayout）
+	ld a, 1
+	ldh [$ff4f], a
+	ld b, 16
+	xor a
+.clear
+	call SC_WriteVRAM
+	dec b
+	jr nz, .clear
 	xor a
 	ldh [$ff4f], a
 	ei
@@ -381,11 +391,22 @@ StatusColor_BattleLayout::
 	ld [hli], a
 	ld [hli], a
 	ld [hl], a
-	; 自分の 状態異常：ますが もう 色1 の 文字（$7c）なら 6本目＋バンク1
+	; 自分の 状態異常：ますが もう 色1 の 文字（$7c）なら 6本目＋バンク1。
+	; まだ 空白（$7f）でも 状態異常なら 6本目＋バンク1 に して おく（リュックから もどる ときは、色を きめて
+	; 写した あとで HP の わくが もどる ので、3本目の まま 文字が バンク0 の タイルで 出て、モンスターボールを
+	; 投げる 間 状態異常の 文字が くずれて いた。バンク1 の $7f は 白。SC_MakeGlyphs）
 	ld a, [SC_wTilemap + SC_PLAYER_CELL]
 	cp SC_PLAYER_TILE
+	jr z, .status
+	cp $7f
+	jr nz, .hp
+	ld a, [SC_wBattleMonStatus]
+	and a
+	jr z, .hp
+.status
 	ld a, SC_PAL_PLAYER | 8
-	jr z, .player
+	jr .player
+.hp
 	ld a, SC_PAL_PLAYER_HP
 .player
 	ld hl, SC_wAttrmap + SC_PLAYER_CELL

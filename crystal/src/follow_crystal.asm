@@ -144,7 +144,7 @@ ENDM
 ; つなぎ
 ;---------------------------------------------------------------------
 SECTION "follow getmonsprite hook", ROMX[$424e], BANK[$05]
-	jp F5_GetMonSprite                ; 元は cp $e0 / jr z, .BreedMon1
+	jp F5_GetMonSprite2               ; 元は cp $e0 / jr z, .BreedMon1
 SECTION "follow arrange hook", ROMX[$42d2], BANK[$05]
 	call F5_Prepare                   ; 元は call ArrangeUsedSprites
 SECTION "follow loadusedspritesgfx hook", ROMX[$4202], BANK[$05]
@@ -246,7 +246,7 @@ F5_Misc:
 	ret
 F5_Prepare:
 	fw_farcall FW_BANK, Fw_Prepare
-	jp FW_ArrangeUsedSprites
+	jp F5_ArrangeTail
 F5_LoadObjects:
 	ld a, 2                           ; MAPCALLBACK_OBJECTS（先に。人を 出す・けす の あとで 空きを 決める）
 	call FW_RunMapCallback
@@ -341,7 +341,7 @@ F1_NextMove:
 F1_StandAction:
 	ld a, [bc]                        ; OBJECT_SPRITE
 	cp FW_SPRITE
-	jp nz, $44b5                      ; SetFacingStandAction
+	jp nz, F1_NpcMonStand
 	call F1_Ball
 	ret c
 	ld hl, OBJ_SPRITE_Y_OFFSET
@@ -1011,6 +1011,7 @@ Fw_Prepare:
 	xor a
 	ld [wFwMaskOK], a
 	fw_wram_back
+	call Fw_NpcMonAdd
 	ld a, [wPartyCount]
 	and a
 	ret z
@@ -1449,6 +1450,7 @@ Fw_WriteMapObject:
 ;---------------------------------------------------------------------
 ; マップを 読む とき（LoadMapObjects の さいしょ）
 Fw_MapLoad:
+	call Fw_NpcMons
 	ld a, $ff
 	ld [wObjectFollow_Leader], a
 	ld [wObjectFollow_Follower], a
@@ -2163,6 +2165,8 @@ Fw_SpawnHere:
 Fw_RefreshAll:
 	fw_farcall 5, FW_RefreshSprites
 Fw_RefreshTiles:
+	ldh a, [hMapObjectIndex]
+	push af
 	ld a, 1
 	ldh [hMapObjectIndex], a
 	ld bc, wObjectStructs + $28
@@ -2172,6 +2176,7 @@ Fw_RefreshTiles:
 	and a
 	jr z, .next
 	call FW_GetSpriteVTile
+	jr c, .next                       ; 表に ない 絵（ふきだし など）は そのまま
 	ld hl, 2                          ; OBJECT_SPRITE_TILE
 	add hl, bc
 	ld [hl], a
@@ -2182,6 +2187,8 @@ Fw_RefreshTiles:
 	ld c, l
 	dec e
 	jr nz, .loop
+	pop af
+	ldh [hMapObjectIndex], a
 	ret
 
 ; つながりで 人の オブジェクトが できた あと（LoadMapObjects の さいご）：その 場で 主人公を follow する。
@@ -2903,22 +2910,203 @@ SECTION "follow queue only steps", ROMX[$54c8], BANK[$01]
 	cp $38
 	ret nc
 
-; RefreshSprites（$05:$4159。メニューや なみのり・つりざお などの あと、絵を ぜんぶ 読みなおす）の あとで、
-; 出て いる 人の オブジェクトの タイル番号（OBJECT_SPRITE_TILE）を 新しい 並びに あわせる。
-; 連れ歩きの 並べかえ（Fw_Prepare：画面に いる 人の 絵を 前に よせる）で、読みなおす たびに 絵の 並びが かわるのに、
-; 元の ゲームは 人の タイル番号を なおさない ので、いかりのみずうみで なみのり した あと 赤い ギャラドスや おじいさんが
-; ほかの 人（エリートトレーナー）の 絵に、38ばんどうろの とりつかいが ミルタンクの 絵に、やけたとうの スイクンが
-; ボールの 絵に なって いた。
-SECTION "follow refreshsprites hook", ROMX[$415c], BANK[$05]
-	jp F5_RefreshSprites              ; 元は call LoadUsedSpritesGFX / ret
-SECTION "follow refreshsprites tail", ROMX[$7e90], BANK[$05]
-F5_RefreshSprites:
-	call $41fa                        ; LoadUsedSpritesGFX
-	; 戦闘中（せんとうの 画面で 絵を 読みなおす とき）は さわらない。WRAM の バンクが 1 で ない ときに 書くと
-	; ほかの バンクの データ（戦闘の 絵）を こわして、経験値の バーの あと 画面が くずれた
-	ld a, [$d25e]                     ; wBattleMode
+;---------------------------------------------------------------------
+; 人の ポケモン（マップに いる ポケモンの 絵の 人。ミルタンク・ワタルの カイリュー など）を、その ポケモンの 連れ歩きの
+; アイコン（絵と 色）に する。元の ゲームは 何匹かの 絵（タウロス＝ミルタンク、ファイヤー＝鳥 など）を 使い回して いる。
+;   ・マップを 読んだ とき（Fw_MapLoad）、wMapObjects の 人の スプライト・場所が 表（NpcMonTable）に あれば、
+;     スプライトを NPCMON_SPRITE＋表の 番号（$a3〜。使われて いない 番号）に、色を その ポケモンの 色に する
+;   ・GetMonSprite で NPCMON_SPRITE〜 の 絵は、表の ポケモンの 連れ歩きの アイコン（12タイル・歩く 絵）を かえす
+DEF NPCMON_SPRITE EQU $a3
+
+SECTION "follow npc mons", ROMX[$7d80], BANK[FW_BANK]
+INCLUDE "src/npcmon_data.inc"
+	ASSERT NPCMON_SPRITE + NPCMON_COUNT <= $e0
+
+Fw_NpcMons:
+	ld hl, wMapObjects + $10          ; 1番め（0 は 主人公）
+	ld c, 15
+.obj
+	push bc
+	push hl
+	inc hl
+	ld a, [hli]                       ; スプライト
 	and a
-	ret nz
+	jr z, .next
+	ld b, a
+	ld a, [hli]                       ; y＋4
+	ld e, a
+	ld d, [hl]                        ; x＋4
+	ld hl, NpcMonTable
+.find
+	ld a, [hl]
+	and a
+	jr z, .next                       ; 表に ない
+	cp b
+	jr nz, .skip
+	inc hl
+	ld a, [hli]
+	dec hl
+	dec hl
+	cp d
+	jr nz, .skip
+	inc hl
+	inc hl
+	ld a, [hl]
+	dec hl
+	dec hl
+	cp e
+	jr z, .found
+.skip
+	inc hl
+	inc hl
+	inc hl
+	inc hl
+	jr .find
+.found
+	inc hl
+	inc hl
+	inc hl
+	ld a, [hl]                        ; 絵の 番号
+	ld c, a
+	ld hl, NpcMonSlots + 1
+	add a
+	add l
+	ld l, a
+	ld a, 0
+	adc h
+	ld h, a
+	ld a, c
+	add NPCMON_SPRITE
+	ld c, a
+	ld a, [hl]                        ; 色（PAL_OW_*）
+	add 8                             ; PAL_NPC_*
+	swap a
+	ld e, a
+	pop hl                            ; マップの 人
+	push hl
+	inc hl
+	ld [hl], c                        ; スプライト ＝ NPCMON_SPRITE＋番号
+	ld a, 7
+	add l
+	ld l, a
+	ld a, 0
+	adc h
+	ld h, a                           ; ＋8（色・種類）
+	ld a, [hl]
+	and $0f
+	or e
+	ld [hl], a
+.next
+	pop hl
+	ld de, $10
+	add hl, de
+	pop bc
+	dec c
+	jr nz, .obj
+	ret
+
+; wUsedSprites に 人の ポケモン（NPCMON_SPRITE〜）の 絵を 足す（外の マップは 元の ゲームが マップの グループごとの
+; 決まった 表で 絵を 決める ので、マップの 人から 足さないと 入らない）
+Fw_NpcMonAdd:
+	ld hl, wMapObjects + $10 + 1
+	ld c, 15
+.obj
+	ld a, [hl]
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	jr nc, .next
+	ld a, [hl]
+	push hl
+	push bc
+	ld e, a
+	ld hl, wUsedSprites
+	ld b, 31
+.find
+	ld a, [hl]
+	and a
+	jr z, .append
+	cp e
+	jr z, .have
+	inc hl
+	inc hl
+	dec b
+	jr nz, .find
+	jr .have                          ; いっぱい
+.append
+	ld [hl], e
+	inc hl
+	ld [hl], 1                        ; WALKING_SPRITE
+.have
+	pop bc
+	pop hl
+.next
+	ld de, $10
+	add hl, de
+	dec c
+	jr nz, .obj
+	ret
+
+; GetMonSprite から（e ＝ NPCMON_SPRITE〜）：de ＝ 絵、b ＝ バンク、c ＝ 12、l ＝ WALKING_SPRITE、h ＝ 0、carry
+Fw_NpcMonSprite:
+	ld a, e
+	sub NPCMON_SPRITE
+	ld e, a
+	ld d, 0
+	ld hl, NpcMonSlots
+	add hl, de
+	add hl, de
+	ld e, [hl]
+	dec e                             ; 種類 − 1 ＝ 連れ歩きの 絵の 番号
+	call Fw_IndexToGfx
+	ld c, 12
+	ld l, 1                           ; WALKING_SPRITE
+	ld h, 0
+	scf
+	ret
+
+; 人の ポケモンの 止まって いる ときの 動き：連れ歩きと 同じに 16フレームごとに 2コマ（止まり・歩き）を かえる。
+; はねる 動き（OBJECT_ACTION_BOUNCE。元は 下向き と 上向き を かえて いた：アイコンでは 上向きは 後ろ姿）も これに。
+SECTION "follow action bounce", ROMX[$445f + 10 * 4], BANK[$01]
+	dw F1_NpcMonBounce
+SECTION "follow npc mon action", ROMX[$7eb4], BANK[$01]
+F1_NpcMonStand:
+	ld a, [bc]
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	jp nc, $44b5                      ; SetFacingStandAction
+	jr F1_NpcMonIdle
+F1_NpcMonBounce:
+	ld a, [bc]
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	jp nc, $4590                      ; SetFacingBounce
+F1_NpcMonIdle:
+	ld hl, OBJ_STEP_FRAME
+	add hl, bc
+	inc [hl]
+	ld a, [hl]
+	swap a
+	and 1
+	jp F1_Facing
+
+; 絵の 並びを 決めた あと（F5_Prepare：連れ歩きの 並べかえ → ArrangeUsedSprites）に、出て いる 人の オブジェクトの
+; タイル番号（OBJECT_SPRITE_TILE）を 新しい 並びに あわせる。
+; 並べかえ（画面に いる 人の 絵を 前に よせる）で 読みなおす たびに 絵の 並びが かわるのに、元の ゲームは 人の
+; タイル番号を なおさない ので、メニュー・なみのり・パソコン・戦闘の あと などに 人が ほかの 絵に なって いた
+; （いかりのみずうみの ギャラドス・おじいさん、38ばんどうろの とりつかいが ミルタンク、やけたとうの スイクンが ボール、
+;   こおりのぬけみちの かいりきの 岩が ボール、ずつきの 戦闘の あと きのみの 木が スイクン）。
+; RefreshSprites の あと だけ では、パソコン・戦闘から もどる とき（ほかの 道すじで 並べる）が もれて いた。
+SECTION "follow arrange tail", ROMX[$7e90], BANK[$05]
+F5_GetMonSprite2:
+	cp NPCMON_SPRITE
+	jp c, F5_GetMonSprite
+	cp NPCMON_SPRITE + NPCMON_COUNT
+	jp nc, F5_GetMonSprite
+	ld e, a                           ; farcall で a は こわれる
+	fw_farcall FW_BANK, Fw_NpcMonSprite
+	ret                               ; carry・de・bc・hl は Fw_NpcMonSprite の もの
+F5_ArrangeTail:
+	call FW_ArrangeUsedSprites
 	; 人の オブジェクトは WRAM バンク1。メニューから もどる ときなど ほかの バンクの ことが あるので、1 に して から 書く
 	ldh a, [$ff70]
 	push af
