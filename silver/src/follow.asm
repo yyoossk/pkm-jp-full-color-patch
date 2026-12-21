@@ -1232,6 +1232,13 @@ Fw_Update:
 	call Fw_Dist
 	cp 2
 	jr c, .start
+	; イベントの follow・スクリプトの 移動の あとで はなれて いる ときは、主人公の 場所に おきなおす（クリスタルで 見つかった バグ。
+	; 主人公の 後ろに おくと、スクリプトで 動いた 向きが wPlayerStepDirection に 入って いない ことが あり、木の 中などに 立った）
+	ld a, d
+	push de
+	call FW_DeleteObjectStruct
+	pop de
+	jr .place
 .far
 	ld a, [wObjectStructs + OBJ_DIR_WALKING]
 	inc a
@@ -1916,3 +1923,205 @@ Fw_SetupStruct:
 
 INCLUDE "src/follow_talk.inc"
 INCLUDE "src/follow_data.inc"
+
+; follow の ついて いく 側には 歩く 動き（slow_step〜fast_jump_step $08〜$37）だけを わたす
+; （ApplyMovementToFollower $01:$5467 の cp movement_step_sleep / ret z を cp $38 / ret nc に。クリスタルで 見つかった バグ）。
+; 元は 主人公の showemote（show_emote・hide_emote）や earthquake（step_shake）、step_sleep の 2〜9 フレーム（$3f〜$46）も
+; ついて いく 側（連れ歩き）の 予定に 入って いて、連れ歩きが それを して ふきだしが のこったり、止まって ついて こなかったり した。
+SECTION "follow queue only steps", ROMX[$5467], BANK[$01]
+	cp $38
+	ret nc
+
+;---------------------------------------------------------------------
+; 人の ポケモン（マップに いる ポケモンの 絵の 人。ミルタンク・赤い ギャラドス・ルギア・ホウオウ など）を、その ポケモンの
+; アイコン（連れ歩きの 正面と 同じ 手持ちの アイコン）と 色に する。元の ゲームは 何匹かの 絵を 使い回して いる
+; （タウロス＝ミルタンク、ファイヤー＝鳥、ガーディ＝やけたとうの 3びき・ニャース など）。クリスタルの 1.7.0 の 機能を 銀に した もの。
+;   ・人の 絵の 表を 作る とき（AddMapSprites）、wMapObjects の 人の スプライト・場所が 表（NpcMonTable）に あれば、
+;     スプライトを NPCMON_SPRITE＋表の 番号（$a3〜。使われて いない 番号）に、色を その ポケモンの 色（FollowerPals の 上4ビット）に する
+;   ・GetMonSprite で NPCMON_SPRITE〜 の 絵は、表の ポケモンの アイコン（元の ポケモンの 絵と 同じ 8タイル）を かえす
+;   ・外の マップは マップの グループごとの 決まった 表（OutdoorSprites）で 絵を 決める ので、表に ある 元の 絵を 新しい 絵に かえる
+;     （同じ 8タイル なので VRAM の 場所も かわらない）
+;   金銀は 人の 絵の VRAM が いっぱいで、クリスタルの ように 向きの ある 連れ歩きの 絵（12タイル）は 入らないので、
+;   元と 同じ アイコンの 絵（2コマで はねる 動きも 元の まま）に した。
+DEF NPCMON_SPRITE EQU $a3
+DEF NPCMON_wUsedSprites EQU $d04f
+
+; GetMonSprite の .Icon（$05:$42b1 の push hl / sub SPRITE_POKEMON）
+SECTION "npcmon getmonsprite hook", ROMX[$42b1], BANK[$05]
+	jp F5_NpcMonIcon
+; AddMapSprites（$05:$4183 の call GetMapEnvironment・.outdoor $418f の call AddOutdoorSprites）。
+; 人の 絵の 表（wUsedSprites）は マップの 絵を 読む とき（LoadMapGraphics）に 作る ので、マップの 人を 書きかえるのは ここ
+; （LoadMapObjects より 前）。何度 通っても よい（書きかえた あとの 人は 表に ない）。
+SECTION "npcmon addmapsprites hook", ROMX[$4183], BANK[$05]
+	call F5_NpcMonPre
+SECTION "npcmon outdoor hook", ROMX[$418f], BANK[$05]
+	call F5_NpcMonOutdoor
+
+; 使われて いない ForceApplyFlashlight1〜4（$05:$5327〜$53ad）の 所
+SECTION "npcmon bank5", ROMX[$5327], BANK[$05]
+F5_NpcMonIcon:                        ; a ＝ スプライト（$80〜$df）
+	push hl
+	cp NPCMON_SPRITE
+	jr nc, .npc
+	sub $80                           ; SPRITE_POKEMON
+	jp $42b4                          ; 元の つづき（SpriteMons から ポケモンを 読む）
+.npc
+	sub NPCMON_SPRITE
+	add a
+	ld e, a
+	ld d, 0
+	ld hl, NpcMonSlots
+	add hl, de
+	ld a, FW_BANK
+	call FW_GetFarByte2               ; a ＝ 種類
+	pop hl
+	jp $42c7                          ; .Mon（a ＝ 種類 の アイコン）
+F5_NpcMonPre:
+	fw_farcall FW_BANK, Fw_NpcMons
+	jp $2d1f                          ; GetMapEnvironment
+F5_NpcMonOutdoor:
+	call $41a8                        ; AddOutdoorSprites
+	fw_farcall FW_BANK, Fw_NpcMonOutdoor
+	ret
+
+SECTION "npcmon", ROMX[$7800], BANK[FW_BANK]
+INCLUDE "src/npcmon_data.inc"
+	ASSERT NPCMON_SPRITE + NPCMON_COUNT <= $e0
+
+Fw_NpcMons:
+	ld hl, wMapObjects + $20          ; 2番め（0 は 主人公、1 は 連れ歩き）
+	ld c, 14
+.obj
+	push bc
+	push hl
+	inc hl
+	ld a, [hli]                       ; スプライト
+	and a
+	jr z, .next
+	ld b, a
+	ld a, [hli]                       ; y＋4
+	ld e, a
+	ld d, [hl]                        ; x＋4
+	ld hl, NpcMonTable
+.find
+	ld a, [hl]
+	and a
+	jr z, .next                       ; 表に ない
+	cp b
+	jr nz, .skip
+	inc hl
+	ld a, [hli]
+	dec hl
+	dec hl
+	cp d
+	jr nz, .skip
+	inc hl
+	inc hl
+	ld a, [hl]
+	dec hl
+	dec hl
+	cp e
+	jr z, .found
+.skip
+	inc hl
+	inc hl
+	inc hl
+	inc hl
+	jr .find
+.found
+	inc hl
+	inc hl
+	inc hl
+	ld a, [hl]                        ; 絵の 番号
+	ld c, a
+	ld hl, NpcMonSlots + 1
+	add a
+	add l
+	ld l, a
+	ld a, 0
+	adc h
+	ld h, a
+	ld a, c
+	add NPCMON_SPRITE
+	ld c, a
+	ld a, [hl]                        ; 色（PAL_OW_*）
+	add 8                             ; PAL_NPC_*
+	swap a
+	ld e, a
+	pop hl                            ; マップの 人
+	push hl
+	inc hl
+	ld [hl], c                        ; スプライト ＝ NPCMON_SPRITE＋番号
+	ld a, MAPOBJ_COLOR_TYPE - 1
+	add l
+	ld l, a
+	ld a, 0
+	adc h
+	ld h, a                           ; ＋8（色・種類）
+	ld a, [hl]
+	and $0f
+	or e
+	ld [hl], a
+.next
+	pop hl
+	ld de, $10
+	add hl, de
+	pop bc
+	dec c
+	jr nz, .obj
+	ret
+
+; 外の マップ（AddOutdoorSprites の あと）：wUsedSprites の 元の 絵（表で その 番号の さいしょの 行の スプライト）を
+; 人の ポケモンの 絵（NPCMON_SPRITE＋番号）に かえる
+Fw_NpcMonOutdoor:
+	ld hl, wMapObjects + $20 + MAPOBJ_SPRITE
+	ld c, 14
+.obj
+	ld a, [hl]
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	jr nc, .next
+	push hl
+	push bc
+	ld b, a                           ; 番号
+	ld hl, NpcMonTable
+.row
+	ld a, [hl]
+	and a
+	jr z, .done
+	inc hl
+	inc hl
+	inc hl
+	ld a, [hli]
+	cp b
+	jr nz, .row
+	dec hl
+	dec hl
+	dec hl
+	dec hl
+	ld e, [hl]                        ; 元の 絵
+	ld a, b
+	add NPCMON_SPRITE
+	ld d, a
+	ld hl, NPCMON_wUsedSprites + 2
+	ld b, 11                          ; SPRITE_GFX_LIST_CAPACITY − 1
+.find
+	ld a, [hl]
+	cp e
+	jr nz, .fnext
+	ld [hl], d
+	jr .done
+.fnext
+	inc hl
+	inc hl
+	dec b
+	jr nz, .find
+.done
+	pop bc
+	pop hl
+.next
+	ld de, $10
+	add hl, de
+	dec c
+	jr nz, .obj
+	ret

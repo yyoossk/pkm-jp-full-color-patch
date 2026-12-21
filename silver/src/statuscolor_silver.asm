@@ -28,6 +28,7 @@ DEF SC_BANK              EQU $48       ; わざの 威力（movepower.asm）と 
 DEF SC_ADDR              EQU $4b00
 DEF SC_wTilemap          EQU $c3a0
 DEF SC_wAttrmap          EQU $cccd
+DEF SC_wTempTilemap      EQU $c508
 DEF SC_wBGPals1          EQU $c200     ; WRAM バンク0
 DEF SC_hCGBPalUpdate     EQU $ffe7
 DEF SC_wBattleMode       EQU $d108
@@ -183,6 +184,7 @@ SC_AttrRun:
 	pop bc
 	pop hl
 	call SC_AttrToVRAM               ; hl ＝ VRAM の ます（de を つかう）
+	di
 	ld a, 1
 	ldh [$ff4f], a
 	ld a, b
@@ -192,6 +194,7 @@ SC_AttrRun:
 	jr nz, .v
 	xor a
 	ldh [$ff4f], a
+	ei
 	pop bc
 	pop de
 	pop hl
@@ -272,6 +275,7 @@ SC_Player:
 	add hl, de
 	push hl
 	call SC_AttrToVRAM
+	di
 	xor a
 	ldh [$ff4f], a
 	ld a, SC_PLAYER_TILE
@@ -280,6 +284,7 @@ SC_Player:
 	call SC_WriteVRAM
 	inc a
 	call SC_WriteVRAM
+	ei
 	pop hl                           ; wAttrmap の ます
 	ld a, SC_PAL_PLAYER | 8
 	ld c, 3
@@ -343,9 +348,28 @@ StatusColor_BattleLayout::
 	inc hl
 	dec c
 	jr nz, .pscan
+	; まだ HP の わくが かかれて いない（リュックから もどる ときは、色を きめて 写した あとで wTempTilemap から
+	; HP の わくが もどる）ときは、wTempTilemap の 同じ 行で さがす（クリスタルで 見つかった バグ。3本目・バンク0 の
+	; まま 文字が 出て、モンスターボールを 投げる 間 状態異常の 文字が くずれて いた）
+	ld a, [SC_wBattleMonStatus]
+	and a
+	jr z, .enemy
+	ld hl, SC_wTempTilemap + SC_PLAYER_ROW * 20 + 10
+	ld c, 8
+.tscan
+	ld a, [hl]
+	cp SC_PLAYER_TILE
+	jr z, .tfound
+	inc hl
+	dec c
+	jr nz, .tscan
 	jr .enemy
+.tfound
+	ld de, SC_wAttrmap - SC_wTempTilemap
+	jr .pset
 .pfound
 	ld de, SC_wAttrmap - SC_wTilemap
+.pset
 	add hl, de
 	ld a, SC_PAL_PLAYER | 8
 	ld [hli], a
@@ -558,6 +582,9 @@ SC_Colors:
 ;   de ＝ 3文字（SC_Strings）、hl ＝ バンク1 の 置き場所（タイル 3枚）。もとの 文字は バンク0
 ;   （$80〜 は $8800〜、$00〜$7f は $9000〜。戦闘・手持ちの 画面は LCDC の bit4 ＝ 0）。
 SC_MakeGlyphs:
+	; VRAM の バンクを 1 に して いる 間に 割りこみ（VBlank の BG の 転送）が 入ると、BG の タイルが バンク1（色の 表）に
+	; 書かれて 画面の 一部が くずれる ので、おわるまで 割りこみを とめる（SC_ReadVRAM・SC_WriteVRAM は ei しない）
+	di
 	ld b, 3
 .char
 	push bc
@@ -602,8 +629,26 @@ SC_MakeGlyphs:
 	pop bc
 	dec b
 	jr nz, .char
+	; 戦闘（バンク1 $7c〜$7e）の ときは、つぎの タイル（バンク1 $7f）を 白に（リュックから もどる ときは、まだ HP の わくが
+	; かかれて いない 空白（$7f）の ますを 先に 6本目＋バンク1 に する ため。StatusColor_BattleLayout）
+	ld a, h
+	cp HIGH($9000 + (SC_PLAYER_TILE + 3) * 16)
+	jr nz, .noclear
+	ld a, l
+	cp LOW($9000 + (SC_PLAYER_TILE + 3) * 16)
+	jr nz, .noclear
+	ld a, 1
+	ldh [$ff4f], a
+	ld b, 16
+	xor a
+.clear
+	call SC_WriteVRAM
+	dec b
+	jr nz, .clear
+.noclear
 	xor a
 	ldh [$ff4f], a
+	ei
 	ret
 
 SC_ReadVRAM:                         ; a ＝ [de]
@@ -613,7 +658,6 @@ SC_ReadVRAM:                         ; a ＝ [de]
 	and %10
 	jr nz, .wait
 	ld a, [de]
-	ei
 	ret
 
 SC_WriteVRAM:                        ; [hl+] ＝ a（a は そのまま）
@@ -625,7 +669,6 @@ SC_WriteVRAM:                        ; [hl+] ＝ a（a は そのまま）
 	and %10
 	jr nz, .wait
 	ld [hl], c
-	ei
 	inc hl
 	ld a, c
 	pop bc
@@ -854,4 +897,60 @@ StatusColor_Party:
 	jr nz, .aloop
 	pop de
 	pop hl
+	ret
+
+; レベルアップの のうりょくの わく（$0f:$6ea9。hlcoord 9, 0 から 11×12 の わく）が 自分の 名前・状態異常の 行（8行目）に
+; かぶさる 間、BG の 色の 表（VRAM バンク1 $9900〜）が わくを かく 前の まま（状態異常の ますは 6本目＋バンク1）で、
+; とくぼうの 数字が バンク1 の タイル（白）で 出て 見えなく なって いた（クリスタルでは 紫の 四角）。
+; わくを かいた あとと とじた あとに、8行目（9〜19れつ）の wAttrmap を VRAM に 写す。
+SECTION "statuscolor levelup box open", ROMX[$6eb0], BANK[$0f]
+	ld a, SC_BANK
+	ld hl, SC_LevelBoxOpen
+	rst $08
+SECTION "statuscolor levelup box close", ROMX[$6ec9], BANK[$0f]
+	ld a, SC_BANK
+	ld hl, SC_LevelBoxClose
+	rst $08
+	nop
+SECTION "statuscolor levelup box", ROMX[$7a00], BANK[SC_BANK]
+SC_LevelBoxOpen:
+	ld hl, SC_wTilemap + 9            ; hlcoord 9, 0（hl は farcall に つかった ので もう一度）
+	ld bc, $0a09
+	call $0ec1                        ; Textbox
+	call SC_LevelBoxAttr
+	ld hl, SC_wTilemap + 2 * 20 + 11  ; 元の つぎの 命令（hlcoord 11, 2）
+	ret
+SC_LevelBoxClose:
+	call $3120                        ; SafeLoadTempTilemapToTilemap
+	call SC_LevelBoxAttr
+	xor a
+	ld [$ce53], a                     ; 元の xor a / ld [wMonType], a
+	ret
+SC_LevelBoxAttr:
+	; HDMA の 転送中に バンクを かえると 転送が バンク1 に 入るので、おわるまで まつ
+.hdma
+	ldh a, [$ff55]
+	bit 7, a
+	jr z, .hdma
+	ld de, SC_wAttrmap + SC_PLAYER_ROW * 20 + 9
+	ld hl, $9800 + SC_PLAYER_ROW * 32 + 9
+	ld b, 11
+	di
+	ld a, 1
+	ldh [$ff4f], a
+.loop
+	ld a, [de]
+	inc de
+	ld c, a
+.wait
+	ldh a, [$ff41]
+	and %10
+	jr nz, .wait
+	ld [hl], c
+	inc hl
+	dec b
+	jr nz, .loop
+	xor a
+	ldh [$ff4f], a
+	ei
 	ret

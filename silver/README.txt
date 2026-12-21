@@ -1080,3 +1080,31 @@
   ・確かめ（通常版・60fps版・251匹そろう版の 2つ）：ヨシノの ポケモンセンターで ふつう・はやい それぞれ「はい」「いいえ」で
     A を 連打 → 下を むき、また 話しかけない（はい は 回復、いいえ は 回復しない）。はやい は ふつう より 30フレーム ほど はやい。
     せってい：とけい → 下で 2ページめ → 右で はやい → 下で 1ページめ の 上 → 上で 2ページめ → 上で とけい。値は 正しく 出る。
+
+■ 連れ歩き・状態異常の 色の 直しと 人の ポケモンの アイコン（クリスタル Ver.1.6.1・1.7.0 の キットから。銀 Ver.1.7.0）
+  ・A（人の 絵の タイル番号）：銀は 連れ歩きの 絵を VRAM の バンク1 に 置き、人の 絵の 並べかえを しないので、入れて いない。
+  ・B：src/follow.asm の SECTION "follow queue only steps"。ApplyMovementToFollower（$01:$5457）の $01:$5467 の
+    「cp movement_step_sleep / ret z」（fe 3e c8）を「cp $38 / ret nc」（fe 38 d0）に。歩く 動き（$08〜$37）だけを
+    ついて いく 側に わたす。主人公の showemote・earthquake の あと、連れ歩きが ふきだしに なったり 止まったり しない。
+  ・C：Fw_Update の .resync で、イベントの あと 2マス 以上 はなれて いたら 主人公と 同じ ますに おく（.far は Bダッシュ 用で そのまま）。
+  ・D：src/statuscolor_silver.asm。レベルアップの のうりょくの わく（$0f:$6ea9。hlcoord 9, 0 から 11×12）が 8行目に かぶさる 間、
+    BG の 色の 表（VRAM バンク1 $9909〜）が 前の まま で、とくぼうの 数字が バンク1 の タイル（白）で 出て 見えなかった。
+    Textbox（$0fc1 → call $0ec1。$0f:$6eb0）と SafeLoadTempTilemapToTilemap（call $3120。$0f:$6ec9）を farcall
+    SC_LevelBoxOpen・SC_LevelBoxClose（$48:$7a00）に して、わくを かいた あと・とじた あとに 8行目（9〜19れつ）の wAttrmap を
+    VRAM に 写す。元の つぎの 命令は 銀では hlcoord 11, 2（$c3d3）。VRAM の バンクを 1 に して いる 間は di（SC_MakeGlyphs・
+    SC_AttrRun・SC_Player。SC_ReadVRAM・SC_WriteVRAM は ei しない）。
+  ・E：リュックから 戦闘に もどる ときは、色を きめる とき（StatusColor_BattleLayout）HP の わくが まだ 空白で、あとで wTempTilemap
+    （$c508）から もどる。行に $7c が なく 状態異常 なら wTempTilemap の 同じ 行で さがして 6本目＋バンク1 に する。バンク1 の $7f
+    （戦闘の 文字の つぎ）は SC_MakeGlyphs で 白に。どくの ポケモンで ボールを 投げる 間、状態異常の 文字が くずれない。
+  ・F：人の ポケモン（47人・35種類）。表 src/npcmon_data.inc は tools/npcmon_gen.py が pokegold の maps から 作る
+    （python3 tools/npcmon_gen.py <pokegold>）。人の 絵の 表を 作る とき（AddMapSprites $05:$4183 の call GetMapEnvironment を
+    call F5_NpcMonPre に）、マップの 人を スプライト $a3＋番号・その ポケモンの 色（FollowerPals の 上4ビット、赤い ギャラドスは 下4ビット、
+    7 は 3）に。GetMonSprite の .Icon（$05:$42b1）で $a3〜 は その ポケモンの アイコン。外の マップ（.outdoor $05:$418f）は
+    グループの 表の 元の 絵を 新しい 絵に かえる（同じ 8タイル）。コードは 使われて いない ForceApplyFlashlight1〜4（$05:$5327〜）と
+    $4b:$7800。金銀は 人の 絵の VRAM が いっぱいで 向きの ある 12タイルの 絵は 入らないので、元と 同じ アイコンの 絵（はねる 動きも 元の まま）。
+    SPRITE_DRAGON（カイリュー）・SPRITE_SURF（ラプラス）は もう その ポケモンの 絵なので そのまま。
+  ・確かめ（通常版・60fps版・251匹そろう版の 2つ）：イベントで 主人公に「！」と じしん → 連れ歩きは ふきだしに ならず、歩くと ついて くる。
+    スクリプトで 主人公を 3マス 動かす → 連れ歩きは 主人公の ますに。どくの ピカチュウが レベルアップ → とくぼうの 数字が 出る、
+    とじた あと「どく」の 色も もどる。どくで ボールを 投げる → 投げる 間 も「どく」。39ばんどうろ（ミルタンク）・牧場・いかりのみずうみ・
+    ロケット団アジト 地下2階・34ばんどうろの ゲート・クチバ・しぜんこうえん・タマムシ・スズのとう 屋上（ホウオウ）で 人の ポケモンの 絵と 色。
+    ふつうに 歩いた ときの 連れ歩きの 動きは Ver.1.6.0 と 同じ。
