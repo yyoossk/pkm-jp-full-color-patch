@@ -214,6 +214,9 @@ def kanto_gfx(rom):
         for j, ch in enumerate(n): sheet[(10 * i + 1 + j) * 16:(10 * i + 2 + j) * 16] = have.get(ch) or _glyph(GLYPHS[ch])
         for k in range(6): sheet[(10 * i + 4 + k) * 16:(10 * i + 5 + k) * 16] = faces[i][k]
     bad = bytearray(rom[fo(B9, BADGE_GFX):fo(B9, BADGE_GFX) + 44 * 16])
+    # 第144弾：第142弾で キョウ（bit4）・ナツメ（bit5）の 印を 入れかえたので、絵も 入れかえる
+    # （ジョウトの OAM の 並びでは 5番めの 場所が 絵 5、6番めが 絵 4 を 描く）
+    badges[4], badges[5] = badges[5], badges[4]
     for i in range(8): bad[64 * i:64 * i + 64] = badges[i]
     return bytes(sheet), bytes(bad)
 

@@ -44,17 +44,18 @@ def convert(rom):
     bs = bytes([0xF5, 0xA7, 0x20, 0x01, 0x3C, 0xEA, 0x00, 0x20, 0xF1, 0xC9])      # バンク 0 → 1
     g += bs
     vb_at = 0x0477 + len(g)
+    # 第144弾：$0168 の call は GameTimer か、その 前の h-blank の 割りこみの 処理（$02C4、最後に jp GameTimer）
+    assert rom[0x0168] == 0xCD; nxt = rom[0x0169] | rom[0x016A] << 8; assert nxt in (0x1EA7, 0x02C4), hex(nxt)
     # VBlank：フレームを 数えて、60 で「まだ 足して いない 秒」（16 ビット $D696）を 1 ふやす
     vb = bytearray([0xF0, 0x70, 0xF5, 0x3E, 0x01, 0xE0, 0x70,
                     0x21]) + w(RTC + 5) + bytes([0x34, 0x7E, 0xD6, 60, 0x38, 0x07, 0x77,
                     0x2C, 0x34, 0x20, 0x02, 0x2C, 0x34,
-                    0xF1, 0xE0, 0x70, 0xC3, 0xA7, 0x1E])
+                    0xF1, 0xE0, 0x70, 0xC3]) + w(nxt)
     g += vb
     assert len(g) <= 49, len(g)
     rom[0x0477:0x0477 + 49] = bytes(g) + bytes(49 - len(g))
     sc = bytes([0x3E, TICK_BANK, 0x21]) + w(SET) + bytes([0xCF, 0xC9])
     rom[0x0551:0x0551 + 51] = sc + bytes(51 - len(sc))
-    expect(rom, 0x0168, 'cd a7 1e')
     rom[0x0169:0x016B] = w(vb_at)
     # ---- Bankswitch（rst $10）：MBC3 では バンク 0 を 選ぶと バンク 1 に なるが、MBC5 では バンク 0 に なる。
     #      ゲームは ときどき 0 を 書く ので、MBC3 と 同じく 1 に する（フラグも そのまま）

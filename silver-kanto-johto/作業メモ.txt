@@ -540,3 +540,19 @@
 ・WRAM（テスト用）：wCoins $D56D、バッジ $D56F・$D570、wNumItems $D5AA、wNumKeyItems $D5D4、wStatusFlags $D564（bit0 図鑑）、
   図鑑 つかまえた $DB78・見た $DB98、wEnemyMonHP $D0F1、wBattleMonHP $CB12（状態 $CB10）。図鑑は 手持ちが いないと 開かない。
 ・テストの 道具は コンテナの 入れかえで なくなった（/home/claude/kit128・kit131 の 回帰テスト）。今回は 各項目を 実際に 動かして 確かめた。
+
+■ 第144弾（Ver.1.4.7） phases/phase_zzzzzzzzzzzzzzzzz_k144.py（ほかに k134・tutor・tools/mbc5.py・src/partycells_silver.asm）
+・銀の マップ番号：シルフ 5F (26,27)・9F (26,31)・11F (26,33)。$7A は 空き 0 → K5.copy_bank で $D5 に 写し、3つの マップの
+  スクリプトの バンクを $D5 に（今後 この 3階の スクリプトは $D5 を 直す）。落とし物 5F (12,3) ピーピーエイダー $A50・9F (2,15) まんたんのくすり $A51
+  （$A50〜$A57 ＝ $D757 は どこも 使って いない）。11F パソコン (10,12) 上向き special 28。サカキ（人 4、フラグ $C2B）：(7,12) なら 向き合う、
+  勝ったら special 47・50 → disappear → pause 15 → special 49。(6,13) の 座標イベントは 銀では 歩けない マス。
+・曲：銀は もう 赤の 曲（sound4_red：シルフ $6D・発電所 $6A）。セキチクの ラプラス：第127弾で 消して いる。どちらも 直さない。
+・ものまねむすめ（25,12、$65）：ピッピにんぎょう $65:$6F0C → $A1（赤の あいさつ $6F38・聞く・takeitem・$9D6・その場で ものまね）。
+  tutor の NPCS は $D9:$6A59・$9DA（使われて いない 写し）だった → $65:$6EF9・$9D6 に（2回目から 何度でも 教える）。
+  (1,1) の 本だな（(0,1) と 同じ 文）→ きんのたま $A52（イベントの 表は その場で 書きかえ）。
+・重さ：VBlank の 最後 $0168 → $02C4（VBlank_Unused の 頭。hVBlank＝3 は どこにも ない。表 $0170 の 3番 → $0180）で rSTAT。
+  道場の 1歩 17 → 16コマ。tools/mbc5.py は $0168 の 行き先（$1EA7 か $02C4）を 読んで その 先に つなぐ。新しい ゲームの オーキドの 場面も 止まらない（両方の 版）。
+・トレーナーカード：k134 の kanto_gfx で バッジの 絵 4・5 を 入れかえ。
+・状態異常：ボールの あと $09:$7692（LoadStandardMenuHeader $1B8D・WaitBGMap $33AE・SetDefaultBGPAndOBP $34A8）→ $A1：同じ 3つ ＋ UpdateBattleHuds $3B3B ＋ WaitBGMap。
+  手持ち：$02:$7F20 の 小さな 処理の farcall 先を $A1 の PartyCellsTop（StatusColor_Party ＝ $48:$4E52 を よんで から 空白に）。
+・テスト：WRAM wNumBalls $D5EF・wBalls $D5F0。h.py の 写真の 名前を プロセスごとに（並列で 動かす ため）。
