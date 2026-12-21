@@ -7,7 +7,7 @@
 import os, sys, hashlib, glob, json
 sys.path.insert(0, os.path.dirname(__file__))
 from sm83 import decode, ENDS
-from names import HOME_NAMES, BANK_NAMES
+from names import HOME_NAMES, BANK_NAMES, WRAM_NAMES
 
 BANKSWITCH = 0x3500
 BANK = 0x4000
@@ -284,6 +284,10 @@ def main():
     with open(os.path.join(outdir, 'include', 'home_names.inc'), 'w') as f:
         f.write('; ホームバンク（$0000-$3fff）の よく 使う 処理の 名前（番地は 12種類 とも 同じ）\n')
         for a, nm in sorted(HOME_NAMES.items()):
+            f.write('DEF %s EQU $%04x\n' % (nm, a))
+    with open(os.path.join(outdir, 'include', 'wram_names.inc'), 'w') as f:
+        f.write('; RAM（WRAM・HRAM）の 名前（番地は 12種類 とも 同じ。tools/names.py の WRAM_NAMES）\n')
+        for a, nm in sorted(WRAM_NAMES.items()):
             f.write('DEF %s EQU $%04x\n' % (nm, a))
     tot = sum(stat.values())
     print('banks', len(uniq), 'code bytes', tot)
