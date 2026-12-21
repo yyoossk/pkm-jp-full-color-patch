@@ -883,3 +883,21 @@
     図鑑（ストライク・イーブイ、前・後）、なみのりの 色（1.3.5 赤 → 青）、ゲートの 北（バッジ なし・あり）、トレーナーカード、そらをとぶの 地図。
   ・Ver.1.3.6（2026/12/16）：パッチ後 CRC32 通常版 CF9D610B・時計機能なし版 887DC1D1。通し（段 0〜7）、シルフ・景品所・タマムシの マップの
     出入口（1.3.5 と 同じ）と 人・看板（止まる 所 なし）。ブログの 手本は クリスタル版の ブログ用 HTML（ユーザーの 添付、/tmp/ref_new.html）。
+
+■ 第144弾（報告の 直し）→ Ver.1.3.7（tools/gold_p144.py・asm/partycells_gold.asm、新しい バンク 1つ、フラグ c2g.EV_P144 ＝ 2こ）
+  ・シルフ：5F (12,3) ピーピーエイダー・9F (2,15) まんたんのくすり（chain_bgs）、11F (10,12) 上向きの パソコン。サカキ（93:6687、
+    座標 (6,13)・(7,12) の 共通）の applymovement を farscall NB（歩き ＋ 向き合い）、戦いの あとを farsjump NB（向き合い・文・
+    FadeOutToBlack・ReloadSpritesNoPalettes・disappear・FadeInFromBlack）。(6,13) は 歩いて 入れない（金でも）。
+  ・曲：赤の Music_SilphCo → $5B、Music_Dungeon1 → $5A（3A:506E の 表を NB へ）。ヘッダーの 曲 $15 → シルフ 25:10・26:26〜36 は $5B、7:10 は $5A。
+  ・1歩 17コマ → 16コマ：LCD の 入口 $0048 で hLCDCPointer が 0 なら $041B（rSTAT=0・reti）、VBlank の 最後 $0168 → $0043 → $005B
+    で rSTAT=8 → GameTimer。ホームに あきが ないので 割り込みの 入口の すき間（$0043〜46・$005B〜5F・$004B〜4E）と LCD の 頭を 使った。
+    ステートの テストでは 外も 道場も 16コマ（前は 17）。
+  ・ボール：09:7692（LoadStandardMenuHeader / WaitBGMap / jp SetDefaultBGPAndOBP）→ NB：LoadStandardMenuHeader → farcall 49:413E
+    （StatusColor_BattleLayout。金で 作りなおして ある）→ WaitBGMap2 → jp SetDefaultBGPAndOBP。
+  ・手持ちの 状態の 欄：02:7BD6（farcall StatusColor_Party の あとの jp ApplyAttrmap）→ farcall NB の PartyCells → jp ApplyAttrmap。
+  ・ラプラス：金の マップの ポケモン $9C は 金の アイコン（23:6EE3、ならびは 連れ歩きと 同じ 左上・右上・左下・右下）。正面＝連れ歩きの
+    絵 0・3。色は セキチク（17:5）の 人の 色を PAL_NPC_BLUE（9）。_GetSpritePalette で 1 を かえすと ちがう 人の 絵に なった（使わない）。
+  ・金に 当てはまらない：ものまねむすめの 家（金の 家の まま）、トレーナーカードの バッジの 絵（金は 絵も 合って いる）。
+
+  ・Ver.1.3.7（2026/12/22）：パッチ後 CRC32 通常版 70E405D8・時計機能なし版 C2F30F34。出入口（シルフ・発電所・景品所の バンク：1.3.5 と 同じ）、
+    通し 段0〜4（新しい ゲーム〜研究所。1歩の コマが かわったので 段5 は 1番道路の 野生に 負けて ずれた：直しとは 関係なし）。
