@@ -32,3 +32,21 @@ DEF HAS_HEAL_OPT EQU 1         ; 回復のあと下を向く・せっていで�
 DEF Delay3 EQU $3D63
 DEF PlaceMenuCursor EQU $3B22
 DEF OptCursorX EQU $3B85       ; せってい：左右でカーソルの X をかえたあと
+DEF HAS_KIT400 EQU 1         ; ピカチュウ Ver.4.00 のキット（戦闘の直し・個数の10ずつ・町のポケモンの絵）。scripts/find_kit400.py でさがした番地
+DEF SaveScreenTilesToBuffer1 EQU $36BF
+DEF WaitForTextScrollButtonPress EQU $380B
+DEF LoadScreenTilesFromBuffer1 EQU $36CB
+DEF AddNTimes EQU $3A2D
+DEF CopyData EQU $1764
+DEF FarCopyData2 EQU $1835
+DEF CopyVideoData EQU $1886
+DEF QtyLoop EQU $2D4A
+DEF QtyA EQU $2DE5
+DEF QtyB EQU $2DE7
+DEF QtyNew EQU $2D7F
+DEF IMSFar0 EQU $08CD
+DEF IMSFar1 EQU $1297
+DEF IMSFar2 EQU $3DA5
+DEF IMSText EQU $2988
+DEF MED_OFS EQU $0000
+DEF ItemUseNoEffect EQU $67D8

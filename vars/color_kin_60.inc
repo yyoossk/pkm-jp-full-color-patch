@@ -16,3 +16,4 @@ DEF HAS_TM_MART EQU 0          ; カラー化のみ：わざマシンの店は�
 DEF HAS_CHANGEBOX_FIX EQU 0     ; カラー化のみ：STARTボタンの「パソコン」がない
 DEF HAS_PC_ITEM_DESC EQU 0      ; カラー化のみ：パソコンの道具の説明はなし
 DEF HAS_HEAL_OPT EQU 0         ; カラー化のみ：ポケモンセンターの回復の改良はなし
+DEF HAS_KIT400 EQU 0         ; カラー化のみ：ピカチュウ Ver.4.00 のキット（戦闘の直し・個数の10ずつ・町のポケモンの絵）はなし
