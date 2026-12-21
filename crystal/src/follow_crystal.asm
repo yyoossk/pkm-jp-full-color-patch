@@ -1673,6 +1673,14 @@ Fw_Update:
 	call Fw_Dist
 	cp 2
 	jr c, .start
+	; イベントの follow・スクリプトの 移動の あとで はなれて いる ときは、主人公の 場所に おきなおす
+	; （主人公の 後ろに おくと、スクリプトで 動いた 向きが wPlayerStepDirection に 入って いないので、
+	;   ワカバタウンで ライバルに おされた あと 木の 中に 立って いた）
+	ld a, d
+	push de
+	call FW_DeleteObjectStruct
+	pop de
+	jr .place
 .far
 	ld a, [wObjectStructs + OBJ_DIR_WALKING]
 	inc a
@@ -2885,3 +2893,38 @@ Fw_CheckReload:
 
 INCLUDE "src/follow_talk.inc"
 INCLUDE "src/follow_data.inc"
+
+; follow の ついて いく 側には 歩く 動き（slow_step〜fast_jump_step $08〜$37）だけを わたす
+; （ApplyMovementToFollower $01:$54b8 の cp movement_step_sleep / ret z を cp $38 / ret nc に）。
+; 元は 主人公の showemote（show_emote・hide_emote）や earthquake（step_shake）、step_sleep の 2〜9 フレーム（$3f〜$46）も
+; ついて いく 側の 予定に 入って いて、連れ歩きが それを して 止まった まま に なり、マダツボミのとうの ライバルの イベントで
+; 主人公が 歩いても 連れ歩きが ついて こず、遠くに のこって いた。
+SECTION "follow queue only steps", ROMX[$54c8], BANK[$01]
+	cp $38
+	ret nc
+
+; RefreshSprites（$05:$4159。メニューや なみのり・つりざお などの あと、絵を ぜんぶ 読みなおす）の あとで、
+; 出て いる 人の オブジェクトの タイル番号（OBJECT_SPRITE_TILE）を 新しい 並びに あわせる。
+; 連れ歩きの 並べかえ（Fw_Prepare：画面に いる 人の 絵を 前に よせる）で、読みなおす たびに 絵の 並びが かわるのに、
+; 元の ゲームは 人の タイル番号を なおさない ので、いかりのみずうみで なみのり した あと 赤い ギャラドスや おじいさんが
+; ほかの 人（エリートトレーナー）の 絵に、38ばんどうろの とりつかいが ミルタンクの 絵に、やけたとうの スイクンが
+; ボールの 絵に なって いた。
+SECTION "follow refreshsprites hook", ROMX[$415c], BANK[$05]
+	jp F5_RefreshSprites              ; 元は call LoadUsedSpritesGFX / ret
+SECTION "follow refreshsprites tail", ROMX[$7e90], BANK[$05]
+F5_RefreshSprites:
+	call $41fa                        ; LoadUsedSpritesGFX
+	; 戦闘中（せんとうの 画面で 絵を 読みなおす とき）は さわらない。WRAM の バンクが 1 で ない ときに 書くと
+	; ほかの バンクの データ（戦闘の 絵）を こわして、経験値の バーの あと 画面が くずれた
+	ld a, [$d25e]                     ; wBattleMode
+	and a
+	ret nz
+	; 人の オブジェクトは WRAM バンク1。メニューから もどる ときなど ほかの バンクの ことが あるので、1 に して から 書く
+	ldh a, [$ff70]
+	push af
+	ld a, 1
+	ldh [$ff70], a
+	fw_farcall FW_BANK, Fw_RefreshTiles
+	pop af
+	ldh [$ff70], a
+	ret
