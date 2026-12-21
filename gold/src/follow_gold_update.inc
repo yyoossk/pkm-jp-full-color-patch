@@ -171,6 +171,7 @@ Fw_WriteMapObject:
 ;---------------------------------------------------------------------
 ; マップを 読む とき（LoadMapObjects の さいしょ）
 Fw_MapLoad:
+	call Fw_NpcMons
 	ld a, $ff
 	ld [wObjectFollow_Leader], a
 	ld [wObjectFollow_Follower], a
@@ -368,6 +369,14 @@ Fw_Update::
 	call Fw_Dist
 	cp 2
 	jr c, .start
+	; イベントの follow・スクリプトの 移動の あとで はなれて いる ときは、主人公の 場所に おきなおす
+	; （主人公の 後ろに おくと、スクリプトで 動いた 向きが wPlayerStepDirection に 入って いないので、
+	;   クリスタルで ワカバタウンの ライバルに おされた あと 木の 中に 立って いた。かさなって いる 間は 見えない）
+	ld a, d
+	push de
+	call FW_DeleteObjectStruct
+	pop de
+	jr .place
 .far
 	ld a, [wObjectStructs + OBJ_DIR_WALKING]
 	inc a

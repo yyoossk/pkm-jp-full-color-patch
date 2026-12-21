@@ -25,6 +25,7 @@ INCLUDE "src/charmap_jp.inc"
 
 DEF FW_BANK            EQU $79
 DEF FW_SPRITE          EQU $e2       ; 使われていない スプライトの 番号（GetMonSprite の $e0・$e1 の 次）
+DEF NPCMON_SPRITE       EQU $a3       ; 人の ポケモン（$a3〜。使われて いない 番号。follow_npcmon.inc）
 DEF FW_GFX_BANK        EQU $60
 DEF FW_PER_BANK        EQU 42
 DEF FW_TYPE            EQU 3         ; OBJECTTYPE_3
@@ -56,6 +57,7 @@ DEF FW_StartFollow     EQU $5779     ; バンク1
 DEF FW_IsNPCAtCoord    EQU $7b6b     ; バンク1
 DEF FW_SetFacingStandAction EQU $44b2 ; バンク1
 DEF FW_SetFacingStepAction EQU $44be ; バンク1
+DEF FW_SetFacingBounce EQU $4569    ; バンク1
 DEF FW_SetFacingCurrent EQU $44a7    ; バンク1
 DEF FW_GetMovementObject EQU $4fdf   ; バンク1 _GetMovementObject
 DEF FW_InitSprites     EQU $58fe     ; バンク1
@@ -183,8 +185,15 @@ F5_MonSprite:
 	jr z, .fw
 	cp $e0                            ; SPRITE_DAY_CARE_MON_1
 	jp z, FW_GetMonSprite_Breed1
-	jp FW_GetMonSprite_Cont
+	jp nc, FW_GetMonSprite_Cont       ; $e1〜（そだてやの 2匹目・SPRITE_VARS）
+	cp NPCMON_SPRITE                  ; 人の ポケモン（NPCMON_SPRITE〜）も 連れ歩きの バンクで
+	jp c, FW_GetMonSprite_Cont
 .fw
+	jp F5_MonSpriteFw
+; LoadMapObjects の あいた 所（Fw_GetSprite に スプライトを e で わたす。farcall で a は こわれる）
+SECTION "follow bank5 monsprite far", ROMX[$5567], BANK[$05]
+F5_MonSpriteFw:
+	ld e, a
 	push hl
 	fw_farcall FW_BANK, Fw_GetSprite
 	pop hl
@@ -219,6 +228,9 @@ F1_Action:
 	ld a, [bc]
 	cp FW_SPRITE
 	jr z, .fw
+	sub NPCMON_SPRITE                 ; 人の ポケモン（止まって いる ときの 動き）
+	cp NPCMON_COUNT
+	jr c, .fw
 	ld hl, OBJ_ACTION
 	add hl, bc
 	ld a, [hl]
@@ -232,6 +244,26 @@ F1_InitSprites:
 	call FW_InitSprites
 	fw_farcall FW_BANK, Fw_Underlay
 	ret
+; はねる 動き（OBJECT_ACTION_BOUNCE）：人の ポケモンは 連れ歩きと 同じ 止まって いる ときの 動きに
+;   （元は 下向き と 上向き を かえる。アイコンの 上向きは 後ろ姿）
+F1_Bounce:
+	ld a, [bc]
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	jp nc, FW_SetFacingBounce
+	fw_farcall FW_BANK, Fw_NpcMonIdle
+	ret
+SECTION "follow action bounce", ROMX[$4460 + 10 * 4], BANK[$01]
+	dw F1_Bounce
+
+; follow の ついて いく 側には 歩く 動き（slow_step〜fast_jump_step $08〜$37）だけを わたす
+; （ApplyMovementToFollower $01:$5467 の cp movement_step_sleep / ret z を cp $38 / ret nc に）。
+; 元は 主人公の showemote（show_emote・hide_emote）や earthquake（step_shake）、step_sleep の 2〜9 フレーム（$3f〜$46）も
+; ついて いく 側の 予定に 入って いて、連れ歩きが それを して 止まった まま に なった（クリスタルで マダツボミのとうの
+; ライバルの イベントで 主人公が 歩いても 連れ歩きが ついて こない・ふきだしが 連れ歩きに のこる）
+SECTION "follow queue only steps", ROMX[$5467], BANK[$01]
+	cp $38
+	ret nc
 
 ;---------------------------------------------------------------------
 ; つなぎ（ほか）
@@ -307,7 +339,11 @@ Fw_LoadUsedSpritesGFX:
 	ret c
 	fw_farcall $05, FW_LoadStillSpriteTiles
 	fw_farcall $05, FW_LoadMiscTiles
-	jp Fw_ReloadMask
+	call Fw_ReloadMask
+	; 出て いる 人の タイル番号（OBJECT_SPRITE_TILE）を 新しい 並びに あわせる。Fw_Prepare は この マップの 人が 使う 絵を
+	; 前に よせるが、連れ歩きが マップの 人の 空きに 入る など で 並びが かわる ことが あり、元の ゲームは 人の タイル番号を
+	; なおさない ので、メニューの あとなどに 人が ほかの 絵に なって いた（ロケット団アジト 地下2階の カイリューが 人の 絵に）
+	jp Fw_RefreshTiles
 
 ; GetFollowerNextMovementIndex（元の 処理）：follow の 次の 動き。ふつうの 歩き（step $0c〜$0f）・はやい 歩き
 ; （big_step $10〜$13）は、いまの 主人公の 速さ（Bダッシュ中か）に あわせて から わたす（1歩 おくれで たどるので、
@@ -403,6 +439,10 @@ Fw_Action:
 	ld a, [hl]
 	cp 2                              ; OBJECT_ACTION_STEP
 	jr z, .step
+	ld a, [bc]
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	jp c, Fw_NpcMonIdle               ; 人の ポケモンが 止まって いる
 	fw_farcall $01, FW_SetFacingStandAction
 	ret
 .step
@@ -1002,6 +1042,9 @@ Fw_IndexToGfx:
 
 ; GetMonSprite から（a = FW_SPRITE）：de = 絵、b = バンク、c = 12、carry
 Fw_GetSprite:
+	ld a, e
+	cp FW_SPRITE
+	jp nz, Fw_NpcMonSprite            ; 人の ポケモン
 	call Fw_GetLead
 	jr nc, .ok
 	; 連れ歩く ポケモンが いない とき（手持ちで 連れ歩きを やめて メニューを とじた ときなど。オブジェクトは
@@ -1027,4 +1070,5 @@ Fw_GetSprite:
 INCLUDE "src/follow_gold_vram.inc"
 INCLUDE "src/follow_gold_update.inc"
 INCLUDE "src/follow_talk.inc"
+INCLUDE "src/follow_npcmon.inc"
 INCLUDE "src/follow_data.inc"

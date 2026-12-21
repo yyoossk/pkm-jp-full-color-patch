@@ -202,9 +202,10 @@ Fw_Prepare:
 	ld [wFwMaskTile], a
 	call Fw_NoCGB
 	ret c
+	call Fw_NpcMonAdd
 	ld a, [wPartyCount]
 	and a
-	ret z
+	jp z, Fw_NpcMonFit
 	ld c, 1
 .find
 	call Fw_EntryAddr
@@ -324,6 +325,8 @@ Fw_MapSpritesOK:
 Fw_RefreshAll:
 	fw_farcall $05, FW_RefreshSprites
 Fw_RefreshTiles:
+	ldh a, [hMapObjectIndex]
+	push af
 	ld a, 1
 	ldh [hMapObjectIndex], a
 	ld bc, wObjectStructs + $28
@@ -335,6 +338,7 @@ Fw_RefreshTiles:
 	push de
 	call FW_GetSpriteVTile
 	pop de
+	jr c, .next                       ; 表に ない 絵（ふきだし など）は そのまま
 	ld hl, OBJ_SPRITE_TILE
 	add hl, bc
 	ld [hl], a
@@ -345,6 +349,8 @@ Fw_RefreshTiles:
 	ld c, l
 	dec e
 	jr nz, .loop
+	pop af
+	ldh [hMapObjectIndex], a
 	ret
 
 ;---------------------------------------------------------------------

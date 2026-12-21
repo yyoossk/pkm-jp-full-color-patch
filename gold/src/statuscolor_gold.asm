@@ -191,6 +191,9 @@ SC_Colors:
 ;   de ＝ 3文字（SC_Strings）、hl ＝ バンク1 の 置き場所（タイル 3枚）。もとの 文字は バンク0
 ;   （$80〜 は $8800〜、$00〜$7f は $9000〜。戦闘・手持ちの 画面は LCDC の bit4 ＝ 0）。
 SC_MakeGlyphs:
+	; VRAM の バンクを 1 に して いる 間に 割りこみ（VBlank の BG の 転送）が 入ると、BG の タイルが バンク1（色の 表）に
+	; 書かれて 画面の 一部が くずれる ので、おわるまで 割りこみを とめる（SC_ReadVRAM・SC_WriteVRAM は ei しない）
+	di
 	ld b, 3
 .char
 	push bc
@@ -235,8 +238,19 @@ SC_MakeGlyphs:
 	pop bc
 	dec b
 	jr nz, .char
+	; つぎの タイル（バンク1 $7f）は 白に（戦闘の 画面の 色を きめる とき、まだ HP の わくが かかれて いない
+	; 空白（$7f）の ますを 先に 6本目＋バンク1 に する ため。StatusColor_BattleLayout）
+	ld a, 1
+	ldh [$ff4f], a
+	ld b, 16
+	xor a
+.clear
+	call SC_WriteVRAM
+	dec b
+	jr nz, .clear
 	xor a
 	ldh [$ff4f], a
+	ei
 	ret
 
 SC_ReadVRAM:                         ; a ＝ [de]
@@ -246,7 +260,6 @@ SC_ReadVRAM:                         ; a ＝ [de]
 	and %10
 	jr nz, .wait
 	ld a, [de]
-	ei
 	ret
 
 SC_WriteVRAM:                        ; [hl+] ＝ a（a は そのまま）
@@ -258,7 +271,6 @@ SC_WriteVRAM:                        ; [hl+] ＝ a（a は そのまま）
 	and %10
 	jr nz, .wait
 	ld [hl], c
-	ei
 	inc hl
 	ld a, c
 	pop bc
@@ -289,6 +301,7 @@ SC_PlayerCells:
 	call SC_WriteVRAM
 	inc a
 	call SC_WriteVRAM
+	ei
 	ld a, SC_PAL_PLAYER | 8
 	jr .attr
 .plain
@@ -299,6 +312,7 @@ SC_PlayerCells:
 	ld [hli], a
 	ld [hl], a
 	ld c, a
+	di
 	ld a, 1
 	ldh [$ff4f], a
 	ld hl, SC_VRAM_PLAYER_CELL
@@ -308,6 +322,7 @@ SC_PlayerCells:
 	call SC_WriteVRAM
 	xor a
 	ldh [$ff4f], a
+	ei
 	ret
 
 ; a ＝ 種類（1〜5）→ de ＝ その 文字（3つ）
@@ -344,11 +359,22 @@ StatusColor_BattleLayout::
 	ld [hli], a
 	ld [hli], a
 	ld [hl], a
-	; 自分の 状態異常：ますが もう 色1 の 文字（$7c）なら 6本目＋バンク1
+	; 自分の 状態異常：ますが もう 色1 の 文字（$7c）なら 6本目＋バンク1。
+	; まだ 空白（$7f）でも 状態異常なら 6本目＋バンク1 に して おく（リュックから もどる ときは、色を きめて
+	; 写した あとで HP の わくが もどる ので、3本目の まま 文字が バンク0 の タイルで 出て、モンスターボールを
+	; 投げる 間 状態異常の 文字が くずれて いた。バンク1 の $7f は 白。SC_MakeGlyphs）
 	ld a, [SC_wTilemap + SC_PLAYER_CELL]
 	cp SC_PLAYER_TILE
+	jr z, .status
+	cp $7f
+	jr nz, .hp
+	ld a, [SC_wBattleMonStatus]
+	and a
+	jr z, .hp
+.status
 	ld a, SC_PAL_PLAYER | 8
-	jr z, .player
+	jr .player
+.hp
 	ld a, SC_PAL_PLAYER_HP
 .player
 	ld hl, SC_wAttrmap + SC_PLAYER_CELL
@@ -738,4 +764,66 @@ SC_PlaceNonFaintStatus:
 	ld a, $cf                        ; まひ
 	ld [hli], a
 	ld [hl], $cb
+	ret
+
+; レベルアップの のうりょくの わく（$0f:$6ea9。hlcoord 9, 0 から 10×9 の わく）が 自分の 状態異常の ます（16〜18, 8）に
+; かぶさる 間は、その ますの 色を ふつう（3本目・バンク0）に もどす。もどさないと、とくぼうの 数字の タイル番号で
+; バンク1 の タイルが 出て、紫の 四角に なって いた。わくを とじて HP の わくの 絵が もどったら、
+; 状態異常の 文字（タイル SC_PLAYER_TILE）が あれば 色も もどす。
+SECTION "statuscolor levelup box open", ROMX[$6eb0], BANK[$0f]
+	ld a, SC_BANK                    ; 元は call Textbox / ld hl, hlcoord 11, 2
+	ld hl, SC_LevelBoxOpen
+	rst $08
+SECTION "statuscolor levelup box close", ROMX[$6ec6], BANK[$0f]
+	ld a, SC_BANK                    ; 元は call SafeLoadTempTilemapToTilemap / xor a / ld [wMonType], a
+	ld hl, SC_LevelBoxClose
+	rst $08
+	nop
+SECTION "statuscolor levelup box", ROMX[SC_ADDR + $0f00], BANK[SC_BANK]
+SC_LevelBoxOpen:
+	ld hl, SC_wTilemap + 9
+	ld bc, $0a09
+	call $0ec1                        ; Textbox
+	ld a, SC_PAL_PLAYER_HP
+	call SC_LevelBoxAttr
+	ld hl, SC_wTilemap + 2 * 20 + 11  ; 元の つぎの 命令（hlcoord 11, 2）
+	ret
+SC_LevelBoxClose:
+	call $3120                        ; SafeLoadTempTilemapToTilemap
+	ld a, [SC_wTilemap + SC_PLAYER_CELL]
+	cp SC_PLAYER_TILE
+	jr nz, .done
+	ld a, SC_PAL_PLAYER | 8
+	call SC_LevelBoxAttr
+.done
+	xor a
+	ld [$ce53], a                     ; 元の xor a / ld [wMonType], a
+	ret
+SC_LevelBoxAttr:
+	ld hl, SC_wAttrmap + SC_PLAYER_CELL
+	ld [hli], a
+	ld [hli], a
+	ld [hl], a
+	; VRAM（BG の 色の 表。バンク1）にも 書く。HDMA の 転送中に バンクを かえると 転送が バンク1 に 入るので、おわるまで まつ
+	ld c, a
+	ld b, 3
+	ld hl, SC_VRAM_PLAYER_CELL
+.hdma
+	ldh a, [$ff55]
+	bit 7, a
+	jr z, .hdma
+	di
+	ld a, 1
+	ldh [$ff4f], a
+.loop
+	ldh a, [$ff41]
+	and %10
+	jr nz, .loop
+	ld [hl], c
+	inc hl
+	dec b
+	jr nz, .loop
+	xor a
+	ldh [$ff4f], a
+	ei
 	ret
