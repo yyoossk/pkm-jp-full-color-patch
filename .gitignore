@@ -5,3 +5,9 @@ tools/
 *.gb
 *.gbc
 __pycache__/
+*.st
+test/out/
+test/st/
+test/prev/
+test/harness/bin/
+test/harness/deps/
