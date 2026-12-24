@@ -556,3 +556,8 @@
 ・状態異常：ボールの あと $09:$7692（LoadStandardMenuHeader $1B8D・WaitBGMap $33AE・SetDefaultBGPAndOBP $34A8）→ $A1：同じ 3つ ＋ UpdateBattleHuds $3B3B ＋ WaitBGMap。
   手持ち：$02:$7F20 の 小さな 処理の farcall 先を $A1 の PartyCellsTop（StatusColor_Party ＝ $48:$4E52 を よんで から 空白に）。
 ・テスト：WRAM wNumBalls $D5EF・wBalls $D5F0。h.py の 写真の 名前を プロセスごとに（並列で 動かす ため）。
+
+■ 作業用の 環境（test/）
+・テストの 道具・SameBoy ハーネスの ソース・環境の 作りなおし（test/setup_env.sh）・リリース（test/release.py）は test/ に 入れて GitHub へ。
+  コンテナが 入れかわったら、ROM と キットの 置き場所を わたして test/setup_env.sh を 実行（使いかたは test/README.txt）。
+  ROM・キット・ハーネスの bin・test/work（ステートや 画像）は 入れない（.gitignore）。

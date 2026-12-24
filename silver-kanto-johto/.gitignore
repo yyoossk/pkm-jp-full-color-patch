@@ -2,3 +2,9 @@ roms/*.gbc
 build/
 *.sav
 __pycache__/
+test/work/
+test/sameboy-harness/bin/
+test/sameboy-harness/deps/
+test/*.png
+test/*.st
+test/*.gbc
