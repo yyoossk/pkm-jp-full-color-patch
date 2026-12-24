@@ -1,0 +1,4 @@
+tests/st/
+tests/__pycache__/
+harness/bin/
+harness/deps/
