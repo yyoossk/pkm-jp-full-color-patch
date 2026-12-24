@@ -1,7 +1,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from h import *
 r=sys.argv[1]
-g=GR(f'{r}.gbc',state=f'{r}_ng.state')
+g=newgame(f'{r}.gbc',f'{r}_ng.state')
 givepoke(g,'CYNDAQUIL',30)
 warp(g,'ROUTE_29',30,8); g.wait(120)
 M0=0xd758
