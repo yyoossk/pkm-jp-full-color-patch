@@ -1,0 +1,6 @@
+base.gbc
+obj/
+src/features_test.asm
+__pycache__/
+*.sym
+*.map

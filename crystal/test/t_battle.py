@@ -1,0 +1,13 @@
+import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from h import *
+rom=sys.argv[1]; tag=sys.argv[2]; gp,mp,x,y=map(int,sys.argv[3:7])
+g=setup(rom,'bm'+tag,warp(gp,mp,x,y))
+g.poke(0xdca5+2,0x34)
+for d in sys.argv[7] if len(sys.argv)>7 else '': walk(g,d,1)
+startmenu(g,RYUKKU)
+for i in range(3): g.press('B',4,30)
+print(tag,'after menu',tilecheck(g))
+g.save_state(T+'bmpre%s.st'%tag); g.close()
+g=go(rom,[0x5c,19,2,0x5e,0x5f,0x90],'bmb'+tag,state=T+'bmpre%s.st'%tag)
+for i in range(40): g.press('A',4,25)
+g.wait(120)
+print(tag,'after battle',tilecheck(g),objs(g)); big(shot(g)).save(T+'bm_%s.png'%tag)
