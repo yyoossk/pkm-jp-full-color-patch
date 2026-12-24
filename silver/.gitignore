@@ -1,0 +1,9 @@
+# ROM・組み立てで できる もの・テストの ステートは 入れない
+*.gbc
+*.gb
+*.sav
+*.map
+*.sym
+obj/
+qa/*.st
+__pycache__/

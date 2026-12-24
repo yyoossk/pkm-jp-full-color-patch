@@ -24,3 +24,5 @@ IPS を 作る：python3 mkips.py feat.gbc 通常版.ips base.gbc
   python3 build.py e.gbc $(cat buildlist251.txt)
   python3 build.py e60.gbc src/fps60.asm $(cat buildlist251.txt)
   （通常版 8B01CF1D、60fps版 3C208810。リリースの パッチと 同じ）
+
+■ 作業用の 環境（./b.sh で 組み立て、qa/ に SameBoy で 動かす テスト）は qa/README.txt
