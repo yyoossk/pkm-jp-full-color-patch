@@ -7,7 +7,7 @@ def run(*a):
 def build(asms,out,hm=True):
     objs=[]
     for a in asms:
-        o='obj/'+os.path.basename(a)+'.o'; os.makedirs('obj',exist_ok=True)
+        D=os.environ.get('OBJDIR','obj'); o=D+'/'+os.path.basename(a)+'.o'; os.makedirs(D,exist_ok=True)   # 同時に 組む ときは OBJDIR を わける
         run(T+'rgbasm','-I',os.environ.get('POKECRYSTAL','pokecrystal/'),'-o',o,a); objs.append(o)   # サファリゾーンは pret/pokecrystal の 定数・マクロを読む
     run(T+'rgblink','-O','base.gbc','-n',out.replace('.gbc','.sym'),'-m',out.replace('.gbc','.map'),'-o',out,*objs)
     d=bytearray(open(out,'rb').read())

@@ -2,7 +2,7 @@
 # 作業用の 環境を 作る（Linux）。W（環境変数 PKM_WORK、ない ときは ~/pkmwork）に 道具を そろえる。
 #   ./env/setup.sh [ROM の zip か .gbc ...]
 #   ・rgbds v1.0.4（ROM を 組む。build.py に RGBDS=W/rgbds/ を わたす）
-#   ・pret/pokegold（英語版の 逆アセンブル。マップ・定数を 読む 道具 と テストで 使う）
+#   ・pret/pokegold・pokecrystal（英語版の 逆アセンブル。マップ・定数を 読む 道具 と テストで 使う）
 #   ・SameBoy ハーネス（リポジトリの tools/sameboy-harness。画面なしで ROM を 動かして 確かめる。銀と 同じ もの）
 #   ・元の ROM：引数の zip か .gbc を W/rom に 入れる（ROM は GitHub には 入れない）
 set -e
@@ -15,6 +15,7 @@ if [ ! -x rgbds/rgbasm ]; then
   (cd rgbds && make -j"$(nproc)" rgbasm rgblink rgbfix rgbgfx >/dev/null)
 fi
 [ -d pokegold ] || git clone -q --depth 1 https://github.com/pret/pokegold.git pokegold
+[ -d pokecrystal ] || git clone -q --depth 1 https://github.com/pret/pokecrystal.git pokecrystal   # クリスタル（tools/npcmon_gen.py など）
 "$E/../tools/sameboy-harness/setup.sh" >/dev/null
 for f in "$@"; do
   case "$f" in

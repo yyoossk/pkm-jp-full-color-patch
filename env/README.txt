@@ -43,3 +43,8 @@ ROM・セーブ・ステートは 入れない（作業用の フォルダ W に
            （W に k1.gbc を おいて、W の 中で 動かす。新しい ゲームの ステートは なければ 作る）
            t_lv.py・t_ball.py の 前に t_mkbattle.py k1（どくの ポケモンで 戦闘の はじめの ステートを 作る）
   ワープは どうしても 進めない ときだけ 使い、ふだんは 歩いて 確かめる。
+
+■ クリスタル（env/test/crystal・env/release/crystal_release.py）
+  env/test/crystal/README.txt を 見る。テスト用 ROM（スタートメニューの「パソコン」で $7c:$7800 の スクリプトを 動かす）を
+  mktest.py で 作り、intro.py → room.py で ステートを 作って、t_*.py で 確かめる。
+  リリース：python3 env/release/crystal_release.py OUTDIR（4つの 版を 組み、ips・zip・CRC32・SHA-1）。

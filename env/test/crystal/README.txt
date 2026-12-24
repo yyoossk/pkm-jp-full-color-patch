@@ -1,21 +1,21 @@
-クリスタル追加機能パッチの 作業用の 環境（テスト・リリース）
+クリスタル追加機能パッチの テスト（env/test/crystal）
 ================================================================================
 
 1. 環境を 作る（新しい 作業場所で 1回）
-   ./crystal/test/setup.sh            … rgbds 1.0.4 と SameBoy ハーネス（gbrec）を /home/claude に 作る
-   export PATH=/home/claude/tools:$PATH
-   crystal/base.gbc に 元の ROM（ポケットモンスター クリスタルバージョン、CRC32 270C4ECC）を 置く（GitHub には 入れない）
-   ・ハーネスの 場所は 環境変数 HARNESS（なければ /home/claude/sameboy-harness）
-   ・テストの ファイル（ステート・画像・テスト用 ROM）は 環境変数 TESTOUT（なければ /tmp/crtest/）
+   ./env/setup.sh "Pocket Monsters - Crystal Version (Japan).zip"
+     … W（PKM_WORK、なければ ~/pkmwork）に rgbds 1.0.4・pret の pokegold・pokecrystal を 入れ、tools/sameboy-harness を 組む
+   export PATH=$W/rgbds:$PATH
+   crystal/base.gbc に 元の ROM（ポケットモンスター クリスタルバージョン、CRC32 270C4ECC。W/rom に ある）を 置く（GitHub には 入れない）
+   ・ハーネスは リポジトリの tools/sameboy-harness（環境変数 HARNESS で かえられる）
+   ・テストの ファイル（ステート・画像・テスト用 ROM）は 環境変数 TESTOUT（なければ W/o/crystal）
 
 2. ビルド
-   cd crystal
-   python3 build.py OUT.gbc $(cat buildlist.txt)                 … 通常版（60fps版は 後ろに src/fps60.asm、251匹そろう版は buildlist251.txt）
-   python3 tools/release.py OUTDIR                               … 4つの 版の ROM・ips・リリース用 zip と CRC32・SHA-1
+   cd crystal && python3 build.py OUT.gbc $(cat buildlist.txt)   … 通常版（60fps版は 後ろに src/fps60.asm、251匹そろう版は buildlist251.txt）
+   python3 env/release/crystal_release.py OUTDIR                 … 4つの 版の ROM・ips・リリース用 zip（OUTDIR/zp を env/release/mkzip.py で）と CRC32・SHA-1
 
 3. テスト用の ROM
-   python3 test/mktest.py /tmp/crtest/vt.gbc [251] [60]
-   スタートメニューの「パソコン」で $7c:$7800 の スクリプト（test/testscript.asm）を 動かす ROM。
+   python3 env/test/crystal/mktest.py $W/o/crystal/vt.gbc [251] [60]
+   スタートメニューの「パソコン」で $7c:$7800 の スクリプト（testscript.asm）を 動かす ROM。
    h.py の mkrom / go が その 場所に スクリプトを 書いて、パソコンを えらんで 動かす。
    スクリプトの 命令の 番号は 英語版 金銀と 同じ（クリスタルの 番号では ない）：
      givepoke $2d 種類,レベル,道具,0 ／ warp $3c グループ,マップ,x,y ／ setevent $33・clearevent $32 番号（2バイト）／
@@ -30,9 +30,9 @@
    パソコンの 本当の スクリプト（PCScript $2f:$4192）は farjump $04,$2f,$92,$41 で 動かせる。
 
 4. テストの 手順（ステートは その ROM で 作った もの しか 使えない。ROM を 作りなおしたら 作りなおす）
-   python3 test/intro.py ROM intro_n           … 新しい ゲームの はじめ（名前は「ア」）まで
-   python3 test/room.py ROM intro_n room_n     … 自分の 部屋で 動ける ところまで
-   ROOM=room_n python3 test/t_*.py ROM ...     … 下の テスト（ROOM は 使う ステートの 名前）
+   python3 env/test/crystal/intro.py ROM intro_n           … 新しい ゲームの はじめ（名前は「ア」）まで
+   python3 env/test/crystal/room.py ROM intro_n room_n     … 自分の 部屋で 動ける ところまで
+   ROOM=room_n python3 env/test/crystal/t_*.py ROM ...     … 下の テスト（ROOM は 使う ステートの 名前）
    ・t_warp.py ROM グループ マップ x y        … ワープして 人の 一覧と 写真
    ・t_sprites.py ROM 名前 グループ マップ x y … 人の 絵の 表（wUsedSprites）に たりない 絵が ないか・人の タイル番号（tilecheck）
    ・t_pc.py ROM 名前 グループ マップ x y キー … パソコン（どうぐを あずける など）の 前後で 絵と タイル番号

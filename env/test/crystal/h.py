@@ -1,11 +1,11 @@
 # クリスタル追加機能パッチの テストの 道具（README.txt を 見る）
 import sys, os, shutil
-# SameBoy ハーネス（sameboy-harness スキル）の 場所：環境変数 HARNESS（なければ /home/claude/sameboy-harness）
-sys.path.insert(0,os.path.join(os.environ.get('HARNESS','/home/claude/sameboy-harness'),'python'))
+# SameBoy ハーネス：リポジトリの tools/sameboy-harness（env/setup.sh で 組む）。環境変数 HARNESS で かえられる
+sys.path.insert(0,os.path.join(os.environ.get('HARNESS',os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','tools','sameboy-harness')),'python'))
 from gr import GR
 from PIL import Image
-# 作業用の ファイル（ステート・画像）の 置き場所：環境変数 TESTOUT（なければ /tmp/crtest/）
-T=os.environ.get('TESTOUT','/tmp/crtest').rstrip('/')+'/'
+# 作業用の ファイル（ステート・画像・テスト用 ROM）の 置き場所：環境変数 TESTOUT（なければ W/o/crystal。W ＝ PKM_WORK か ~/pkmwork）
+T=os.environ.get('TESTOUT',os.path.join(os.environ.get('PKM_WORK',os.path.expanduser('~/pkmwork')),'o','crystal')).rstrip('/')+'/'
 os.makedirs(T,exist_ok=True)
 def shot(g,name='x'):
     p=T+'_%s_%d.png'%(name,os.getpid()); g.shot(p); im=Image.open(p).convert('RGB'); os.remove(p); return im
