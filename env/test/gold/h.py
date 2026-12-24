@@ -3,7 +3,7 @@
 import sys, re, os, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 W = os.environ.get('PKM_WORK', os.path.expanduser('~/pkmwork'))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'sameboy-harness', 'python'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'tools', 'sameboy-harness', 'python'))   # リポジトリの tools/sameboy-harness
 from gr import GR
 from PIL import Image
 PG=os.path.join(W,'pokegold')

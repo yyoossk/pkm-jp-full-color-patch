@@ -7,9 +7,9 @@ ROM・セーブ・ステートは 入れない（作業用の フォルダ W に
   ./env/setup.sh 金の初期版.zip 金の後期版.zip
     W ＝ 環境変数 PKM_WORK（ない ときは ~/pkmwork）。この 中に
       rgbds/（v1.0.4）・pokegold/（pret の 英語版。定数と マップ）・rom/（元の ROM）・o/（テストの 画像）
-    を 作り、env/sameboy-harness/bin（SameBoy の ハーネス）を 組む。
+    を 作り、tools/sameboy-harness/bin（SameBoy の ハーネス。銀と 同じ もの）を 組む。
 
-■ sameboy-harness/
+■ SameBoy ハーネス（リポジトリの tools/sameboy-harness）
   画面なしで ROM を 動かす gbrec・gblink（2台）と、Python の GR クラス。
   ボタン・メモリの 読み書き・画面写真・録画・ステート・untilpc など（src/gbrec.c の 先頭に 一覧）。
   setup.sh build で GitHub から SameBoy（c458e7c）を 取って 組む。
