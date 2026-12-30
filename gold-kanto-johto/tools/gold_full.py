@@ -145,6 +145,7 @@ import gold_p140; _fb140 = gold_p140.setup(E)    # 第140弾：19番道路の �
 import gold_p141; _fb141 = gold_p141.setup(E)    # 第141弾：わざの わく など
 import gold_p142; _fb142 = gold_p142.setup(E)    # 第142・143弾：シルフカンパニー・景品・進化 など
 import gold_p144; _fb144 = gold_p144.setup(E)    # 第144弾：シルフカンパニー・曲・1歩の 重さ・状態の 欄・ラプラス
+import gold_p145; _fb145 = gold_p145.setup(E)    # 第145〜147弾：ジョウトの あとの カントーの 人・カツラ・23番道路・会長
 for nm, (W, at) in walks.items(): emit_map(E, W, at, nm, cm[nm]['hdr'], MOD, g, gm, cm)
 gold_tutor.native(E, g, MOD, cm, _ltut); print('\n'.join(_ltut))
 assert len(gold_tutor.TM_BALL_DONE) == len(gold_tutor.TM_BALLS), gold_tutor.TM_BALL_DONE    # 第131弾：20こ 全部
@@ -217,6 +218,7 @@ _l140 = []; gold_p140.apply(g, _l140); print('\n'.join(_l140))
 _l141 = []; gold_p141.apply(g, _l141); print('\n'.join(_l141))
 _l142 = []; gold_p142.apply(g, MOD, _l142); print('\n'.join(_l142))
 _l144 = []; gold_p144.apply(g, _l144); print('\n'.join(_l144))
+_l145 = []; gold_p145.apply(g, _l145); print('\n'.join(_l145))
 import gold_textwrap
 _lw = []; gold_textwrap.apply(g, _lw); print('\n'.join(_lw))
 s = (sum(g) - g[0x14E] - g[0x14F]) & 0xFFFF; g[0x14E] = s >> 8; g[0x14F] = s & 0xFF

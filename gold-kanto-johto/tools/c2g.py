@@ -59,6 +59,8 @@ EV_P140 = [EV_POOL.pop() for _ in range(1)]
 EV_P141 = [EV_POOL.pop() for _ in range(1)]
 # 第144弾：シルフカンパニー 5F・9F の 隠し アイテム
 EV_P144 = [EV_POOL.pop() for _ in range(2)]
+# 第145〜147弾：ぎんいろのはねの おじいさん・ジョウトに 着いた あとの 人・発電所の 所長・トレーナーハウスの 受付 を かくす
+EV_P145 = [EV_POOL.pop() for _ in range(4)]
 
 # 金に ない もの の かわり
 ENGINE_ALIAS = {'ENGINE_PLAYER_IS_FEMALE': 'ENGINE_UNUSED_STATUSFLAGS2_3', 'ENGINE_MOBILE_SYSTEM': 'ENGINE_UNUSED_STATUSFLAGS2_3'}   # 金に 女の子は いない（いつも 立たない フラグ）
