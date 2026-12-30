@@ -31,6 +31,8 @@ g.poke(0xD56F, 0xFF); g.poke(0xD570, 0xFF)
 if not noflag:
     for q in fl: p.flag(q)
 if name == 'fan': p.flag(0xB29)
+if os.environ.get('SRAMFF'):
+    g.poke(0x0000,0x0A); g.poke(0x4000,0); [g.poke(0xAB6B+i,0xFF) for i in range(12)]; print('sram',g.peek(0xAB6B,4)); g.poke(0x0000,0)
 p.warp(G, M, y, x); g.wait(30)
 if name == 'roof': g.poke(0xD149, 2); p.snap()
 g.press(f, 2, 10); p.snap(); g.press('A', 4, 4)

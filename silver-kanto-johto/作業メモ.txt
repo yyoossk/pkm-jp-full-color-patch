@@ -577,3 +577,6 @@
 ・受付：ENGINE_FOUGHT_IN_TRAINER_HALL_TODAY $56、CAL（$0C）3。負けた 文は $26:$7B4B の 写し。GetTrainerName は $0E:$5918 と $E2:$5918 の 両方。
 ・ケビン：銀の 文 $2F:$6A8A（勝負の 前）・$6AC4（負け）・$6AD9（あと）、loadtrainer $1B,$11、印 $558・$0D8。
 ・テスト：test/t145.py（名前で 場所を えらぶ。3つめに 0 で フラグなし ＝ 隠れて いるか）、test/tnurse.py（PC の 回復）。
+・GetTrainerName の 名前を 読む 所（ld hl,$AB6C）は 銀では $0E:$5918・$E2:$5918 の 2か所で、どちらも 第147弾で 直した。
+  $7E:$596A は MOD の クリスタルの コード（クリスタルの 番地）で、銀では どこからも よばれて いない。
+  確かめ：セーブの $AB6B〜 を $FF に して トキワの 受付 → 「ヒカル」と 出る（test/t145.py vir を SRAMFF=1 で）。
