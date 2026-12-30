@@ -20,4 +20,4 @@ for k in seq:
     if k=='x': sh(); continue
     g.press(k,4,20)
 for i in range(8): g.wait(6); sh()
-sheet(ps,'/tmp/w142/ball_%s.png'%tag); t.done()
+sheet(ps,os.environ.get('OUT','/tmp/w142')+'/ball_%s.png'%tag); t.done()

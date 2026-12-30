@@ -219,6 +219,7 @@ _l141 = []; gold_p141.apply(g, _l141); print('\n'.join(_l141))
 _l142 = []; gold_p142.apply(g, MOD, _l142); print('\n'.join(_l142))
 _l144 = []; gold_p144.apply(g, _l144); print('\n'.join(_l144))
 _l145 = []; gold_p145.apply(g, _l145); print('\n'.join(_l145))
+import gold_p148; _l148 = []; gold_p148.apply(g, _l148); print('\n'.join(_l148))   # 第148弾：戦闘中の 窓の 下の 状態の 字
 import gold_textwrap
 _lw = []; gold_textwrap.apply(g, _lw); print('\n'.join(_lw))
 s = (sum(g) - g[0x14E] - g[0x14F]) & 0xFFFF; g[0x14E] = s >> 8; g[0x14F] = s & 0xFF
