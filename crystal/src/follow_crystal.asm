@@ -1040,8 +1040,30 @@ Fw_Prepare:
 .have
 	ld b, 1
 	call Fw_MoveEntry                 ; c 番めを b 番めへ
-	ld b, 2                           ; 次に 入れる 所
+	; 人の ポケモン（NPCMON_SPRITE〜）を 連れ歩きの すぐ 後ろに。止まって いても 2コマ（歩きの 絵）を かえるので、
+	; 1つめの 表（歩きの 絵が VRAM バンク1 に ある）に 入らないと、2つめの 表では 歩きの 絵が 文字の タイルに なり、
+	; 文字化けして 点滅した（タマムシシティの ニョロボン：人の 多い 町で 後ろに なった とき）
+	ld b, 2
 	ld c, 2
+.mons
+	ld a, c
+	cp 32
+	jr nc, .mons_done
+	call Fw_EntryAddr                 ; hl = c 番め
+	ld a, [hl]
+	and a
+	jr z, .mons_done
+	call Fw_IsNpcMon
+	jr nc, .mons_next
+	push bc
+	call Fw_MoveEntry
+	pop bc
+	inc b
+.mons_next
+	inc c
+	jr .mons
+.mons_done
+	ld c, b                           ; 次に 入れる 所（b）から
 .loop
 	ld a, c
 	cp 32
@@ -3046,6 +3068,12 @@ Fw_NpcMonAdd:
 	jr nz, .obj
 	ret
 
+; a ＝ スプライト：人の ポケモン（NPCMON_SPRITE〜）なら carry
+Fw_IsNpcMon:
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	ret
+
 ; GetMonSprite から（e ＝ NPCMON_SPRITE〜）：de ＝ 絵、b ＝ バンク、c ＝ 12、l ＝ WALKING_SPRITE、h ＝ 0、carry
 Fw_NpcMonSprite:
 	ld a, e
@@ -3087,6 +3115,11 @@ F1_NpcMonIdle:
 	ld a, [hl]
 	swap a
 	and 1
+	ld hl, 2                          ; OBJECT_SPRITE_TILE
+	add hl, bc
+	bit 7, [hl]
+	jp z, F1_Facing
+	xor a                             ; 2つめの 表（歩きの 絵が ない）なら 止まりの 絵だけ
 	jp F1_Facing
 
 ; 絵の 並びを 決めた あと（F5_Prepare：連れ歩きの 並べかえ → ArrangeUsedSprites）に、出て いる 人の オブジェクトの
