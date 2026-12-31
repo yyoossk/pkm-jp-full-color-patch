@@ -42,6 +42,9 @@ def stage1(base):
                     ignore=shutil.ignore_patterns('*.gbc', '*.sym', '*.map', 'obj', '*.ips'))
     for f in os.listdir(os.path.join(H, 'src')):           # この MOD の ファイルで 上書き
         shutil.copy(os.path.join(H, 'src', f), os.path.join(kit, 'src', f))
+    sys.path.insert(0, os.path.join(H, 'tools'))
+    import follow_pixfix                                    # 連れ歩きの 絵の 色の 手直し（カモネギ）と したじき
+    follow_pixfix.apply(kit)
     open(os.path.join(kit, 'base.gbc'), 'wb').write(base)
     asms = ['src/fps60.asm'] + open(os.path.join(H, 'buildlist_mod.txt')).read().split()
     env = dict(os.environ, POKEGOLD='pokegold/')

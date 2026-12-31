@@ -17,6 +17,9 @@ def boxinfo():
     nick = g.peek(0xB1A4 + 6 * max(n - 1, 0), 6)
     g.poke(0x0000, 0); return n, sp[:n + 1], last[:2], last[31], nick
 box(nbox)
+import os
+if os.environ.get('OTITEM'):
+    for k in range(6): g.poke(0xDCCE+48*k+1, 0xC8)
 if scen == 'egg':
     p.flag(0x700, False)
     G, M, y, x, f = 10, 10, 4, 4, 'U'
@@ -42,5 +45,7 @@ g.press(f, 2, 10); p.snap(); g.press('A', 4, 4)
 for i in range(int(sys.argv[6]) if len(sys.argv) > 6 else 90):
     g.wait(6); p.snap()
     if i % 6 == 5: g.press('A', 4, 2)
+g.poke(0x0000,0x0A); g.poke(0x4000,1); bi=g.peek(0xAD30,2); g.poke(0x0000,0)
+print('box1 species/item', bi)
 print(scen, npar, nbox, 'party', g.peek(0xD9E8, 8), 'box', boxinfo(), 'slot6', g.peek(0xD9F0 + 5 * 48, 2), g.peek(0xDB34 + 30, 6))
 p.sheet(out, W=12); p.close()
