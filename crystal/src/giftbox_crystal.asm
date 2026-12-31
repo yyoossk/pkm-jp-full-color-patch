@@ -9,6 +9,9 @@
 ;   ・シャッキー（マニアの 家のツボツボ）：special GiveShuckle は 手持ちにしか 入れないので、手持ちが いっぱいなら
 ;     givepoke（もちもの きのみ・ニックネーム「シャッキー」・おや「マニア」）で ボックスへ。おやの ID を マニアの ID に して、
 ;     返す ときの しらべ（ReturnShuckie）で マニアの ツボツボと 分かるように する。
+;   ・givepoke で ボックスに おくった ときの もちもの：元の ゲームは「もちもの なし（0）」なら 書かず、SRAM も 開かずに
+;     書いて いたので、ボックスの 1匹めの もちものが 前の 戦闘の 相手の もちもの（LoadEnemyMon が 入れた もの）の ままに
+;     なって いた（カントーの 御三家・オムナイトが わざマシン25 を もって いた）。SRAM を 開いて いつも 書く（$03:$652b）。
 ;   ・タマゴ（トゲピー・ふしぎなタマゴ）と、手紙を もたせる ランディの オニスズメ（手紙は 手持ちの ポケモンに 書く）は 元のまま。
 ; 日本版の スクリプト命令： farsjump $04, ifequal $06, iffalse $08, iftrue $09, callasm $0e, special $0f,
 ;   givepoke $2d, checkevent $31
@@ -25,14 +28,15 @@ DEF GB_sBoxMon1ID    EQU $ad36
 DEF GB_sBoxMon1PP    EQU $ad47
 DEF GB_BOX_SIZE      EQU 30
 DEF GB_wDailyFlags1  EQU $dbe4      ; ビット5 ＝ きょう シャッキーを もらった
+DEF GB_wCurItem      EQU $d0c6
 
 ; readvar / ifequal の 所（6バイト）を こちらへ
-MACRO gb_site ; 名前, バンク, readvar の 場所, いっぱいの ときの 場所, 番号（スタブの 場所 $7950＋番号×16）
+MACRO gb_site ; 名前, バンク, readvar の 場所, いっぱいの ときの 場所, 番号（スタブの 場所 $7970＋番号×16）
 SECTION "giftbox site \1", ROMX[\3], BANK[\2]
 	db $04, GB_BANK
 	dw GB_Stub_\1
 	db $00, $00
-SECTION "giftbox stub \1", ROMX[$7950 + \5 * 16], BANK[GB_BANK]
+SECTION "giftbox stub \1", ROMX[$7970 + \5 * 16], BANK[GB_BANK]
 GB_Stub_\1:
 	db $0e, GB_BANK
 	dw GB_RoomCheck                  ; callasm
@@ -159,13 +163,10 @@ GB_DratiniBox:
 .moves1                                ; まきつく・にらみつける・でんじは・たつまき
 	db $23, 20, $2b, 30, $56, 20, $ef, 20
 
-; ボックスの 1匹め（シャッキー）の おやの ID ＝ マニア（$0206）・もちもの きのみ、きょう もらった しるし
-;   （givepoke の ボックスへ おくる ほうは、もちものを SRAM を 開かずに 書くので 入らない。ここで 書く）
+; ボックスの 1匹め（シャッキー）の おやの ID ＝ マニア（$0206）、きょう もらった しるし
 GB_ShuckleBox:
 	ld a, 1
 	call GB_OpenSRAM
-	ld a, $ad                          ; BERRY
-	ld [GB_sBoxMon1Item], a
 	ld hl, GB_sBoxMon1ID
 	ld a, $02
 	ld [hli], a
@@ -177,7 +178,27 @@ GB_ShuckleBox:
 	ld [GB_wScriptVar], a
 	ret
 
+; givepoke で ボックスへ おくった とき：ボックスの 1匹めの もちもの ＝ wCurItem（なし も 書く）
+GB_BoxItem:
+	ld a, 1
+	call GB_OpenSRAM
+	ld a, [GB_wCurItem]
+	ld [GB_sBoxMon1Item], a
+	jp GB_CloseSRAM
+
 SECTION "giftbox shuckle site", ROMX[$6577], BANK[$19]
 	db $04, GB_BANK
 	dw GB_ShuckleStub
 	db $00, $00
+
+; givepoke で ボックスへ おくった とき：ボックスの 1匹めの もちもの ＝ wCurItem（なし も 書く）
+SECTION "giftbox givepoke item site", ROMX[$652b], BANK[$03]
+	ld hl, GB_BoxItem
+	ld a, GB_BANK
+	rst $08                            ; FarCall
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop

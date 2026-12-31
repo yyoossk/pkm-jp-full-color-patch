@@ -27,7 +27,11 @@ FishNestMaps:
 	db $43, $03 ; map 7.14
 	db $38, $03 ; map 7.15
 	db $39, $03 ; map 7.16
+IF DEF(FISHNEST_251)
+	db $25, $0c ; map 9.5（44ばんどうろ。251匹そろう版は テッポウオが つれる 釣りの グループ。edition251_crystal.asm）
+ELSE
 	db $25, $04 ; map 9.5
+ENDC
 	db $26, $08 ; map 9.6
 	db $08, $0b ; map 10.1
 	db $12, $04 ; map 10.2

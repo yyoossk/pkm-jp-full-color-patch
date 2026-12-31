@@ -49,6 +49,24 @@ def make_mask(d,nf=2):
         out+=tiles(m)
     return bytes(out)
 GRAY={255:0,170:1,85:2,0:3}
+# 後ろ・横の 歩行グラフィックの 一部の 色を、正面（手持ちの アイコン）に 合わせて 手で なおす（番号 ＝ 種類 − 1）。
+#   コマ：0 止まり下（正面）・1 止まり上・2 止まり横・3 歩き下（正面）・4 歩き上・5 歩き横。(コマ, x, y, 色)
+#   82 カモネギ：横の くちばし が 色1（ねぎの みどり）だった → 正面と 同じ 白（色0。まわりが 線なので 白い したじき に なる）。
+#                後ろの あし も みどり だった → 正面と 同じ ちゃいろ（色2）。
+PIXFIX={
+    82:[(2,x,y,0) for x,y in ((2,8),(3,8),(1,9),(2,9),(3,9),(4,9),(3,10),(4,10),(5,10))]
+      +[(5,x,y,0) for x,y in ((2,9),(3,9),(1,10),(2,10),(3,10),(4,10),(3,11),(4,11),(5,11))]
+      +[(1,4,14,2),(1,10,14,2),(4,5,14,2),(4,6,14,2)],
+}
+def pix_fix(i,data):
+    if i not in PIXFIX: return data
+    d=bytearray(data)
+    for f,x,y,c in PIXFIX[i]:
+        t=f*4+(1 if x>=8 else 0)+(2 if y>=8 else 0); o=t*16+(y%8)*2; bit=7-(x%8)
+        old=((d[o]>>bit)&1)|(((d[o+1]>>bit)&1)<<1)
+        assert old==1, (i,f,x,y,old)
+        d[o]=(d[o]&~(1<<bit))|((c&1)<<bit); d[o+1]=(d[o+1]&~(1<<bit))|((c>>1)<<bit)
+    return bytes(d)
 def icon_frames(name):
     im=Image.open(ICON+name+'.png').convert('L'); px=im.load()
     frames=[]
@@ -81,6 +99,7 @@ for i,name in enumerate(order):
     # 後ろ・横は 歩行グラフィック（gfxdata/follow/*.2bpp：止まり 下・上・横、歩き 下・上・横 の 24タイル）の 絵
     A=open(K+name+'.2bpp','rb').read(); T=64
     data=MF[0:T]+A[T:2*T]+A[2*T:3*T]+MF[T:2*T]+A[4*T:5*T]+A[5*T:6*T]
+    data=pix_fix(i,data)
     open('gfxdata/follow_icon/%03d.2bpp'%i,'wb').write(data)
     MASKS.extend(make_mask(data,6))   # 6コマ（止まり 下・上・横、歩き 下・上・横）ぶんの したじき 24タイル
     out.append('\tINCBIN "gfxdata/follow_icon/%03d.2bpp"'%i)
@@ -165,3 +184,18 @@ for i in range(252):
     if walk_swap(i): e=[e[1],e[0],e[3],e[2]]
     out2.append('\tdw '+', '.join('$%04x'%v for v in e)+('   ; タマゴ' if i==0 else ''))
 open('src/follow_data.inc','a').write('\n'.join(out2)+'\n')
+
+# マップに いる ポケモンの アイコン（npcmon：src/npcmon_data.inc の NpcMonSlots の 順。251匹版の ミュウツー・ミュウを その あとに）
+#   用の 絵：連れ歩きの 絵の あな（白い したじき mask.bin の 所）を 色1 で うめた もの（gfxdata/follow_icon/npcmon.bin、1匹 384バイト）。
+#   npcmon には 白い したじき を かさねられない（したじき の VRAM は 連れ歩き 1匹 ぶんだけ）ので、あなから 後ろ（暗い 水辺 など）が
+#   すけて 見えて いた（うずまきじまの ルギア）。人の 色（PAL_OW_* の 色1 ＝ うすい はだ色）で うめる。
+import re as _re
+_slots=[int(m.group(1)) for m in _re.finditer(r'^\tdb +(\d+), *\d+ ;',open('src/npcmon_data.inc',encoding='utf-8').read().split('NpcMonSlots:')[1],_re.M)]
+NPCMON_EXTRA=[150,151]            # 251匹版：ミュウツー・ミュウ（edition251_crystal.asm の ED_SPRITE_MEWTWO・ED_SPRITE_MEW）
+FILL=bytearray()
+for sp in _slots+NPCMON_EXTRA:
+    g=open('gfxdata/follow_icon/%03d.2bpp'%(sp-1),'rb').read()
+    m=MASKS[(sp-1)*384:sp*384]
+    FILL+=bytes(g[k]|m[k] if k%2==0 else g[k] for k in range(384))   # 色0 の あな → 色1（下の ビット）
+open('gfxdata/follow_icon/npcmon.bin','wb').write(FILL)
+print('npcmon fill',len(_slots),'+',len(NPCMON_EXTRA))

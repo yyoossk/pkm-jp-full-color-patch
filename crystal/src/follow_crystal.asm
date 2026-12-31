@@ -1063,6 +1063,28 @@ Fw_Prepare:
 	inc c
 	jr .mons
 .mons_done
+	; この マップで 歩く かも しれない 人の 絵を さきに（1つめの 表＝歩きの 絵が ある 所に 入るように）
+	ld c, b
+.walk
+	ld a, c
+	cp 32
+	jr nc, .walk_done
+	call Fw_EntryAddr
+	ld a, [hl]
+	and a
+	jr z, .walk_done
+	push bc
+	call Fw_SpriteWalksOnMap
+	pop bc
+	jr nc, .walk_next
+	push bc
+	call Fw_MoveEntry
+	pop bc
+	inc b
+.walk_next
+	inc c
+	jr .walk
+.walk_done
 	ld c, b                           ; 次に 入れる 所（b）から
 .loop
 	ld a, c
@@ -1281,6 +1303,44 @@ Fw_IsSpriteOnMap:
 	pop de
 	dec e
 	jr nz, .loop
+	and a
+	ret
+.yes
+	scf
+	ret
+
+; a ＝ スプライト：歩く 絵（12タイル）で、この マップに その 絵を 使う 動く かも しれない 人
+; （動き ＝ SPRITEMOVEDATA_STILL（1）以外。立って いる トレーナーも 見つけると 歩き、スクリプトでも 歩く）が いれば carry
+Fw_SpriteWalksOnMap:
+	push af
+	call Fw_SpriteLen                 ; e ＝ タイルの 数
+	pop af
+	ld d, a
+	ld a, e
+	cp 12
+	jr nz, .no
+	ld hl, wMapObjects + $10 + MAPOBJ_SPRITE
+	ld e, 15
+.loop
+	ld a, [hl]
+	cp d
+	jr nz, .next
+	inc hl
+	inc hl
+	inc hl
+	ld a, [hld]                       ; 動き（MAPOBJ_MOVEMENT）
+	dec hl
+	dec hl
+	cp 1                              ; SPRITEMOVEDATA_STILL
+	jr nz, .yes
+.next
+	push de
+	ld de, $10
+	add hl, de
+	pop de
+	dec e
+	jr nz, .loop
+.no
 	and a
 	ret
 .yes
@@ -1548,6 +1608,25 @@ Fw_MapSpritesOK:
 	and a                             ; ない
 	ret
 .found
+	; つながりで 入った ときは、歩く 絵（12タイル）が 2つめの 表（タイル $80〜）に ある のも「ない」と おなじ。
+	; 2つめの 表には 歩きの 絵が 読まれないので、その 人が 歩くと 歩きの コマが 主人公の 絵・文字の 絵に なった
+	; （ハナダシティ → 9ばんどうろ で、ピクニックガールが 主人公の 絵に なった。前の マップで 使わない 歩く 人の 絵は
+	;   後ろ（2つめの 表）に 並んで いて、つながりでは 並びが そのまま）
+	ld a, [hl]
+	cp $80
+	jr c, .ok
+	ldh a, [hMapEntryMethod]
+	cp MAPSETUP_CONNECTION
+	jr nz, .ok
+	push bc
+	ld a, e
+	call Fw_SpriteWalksOnMap
+	pop bc
+	jr nc, .ok
+	pop hl
+	and a
+	ret
+.ok
 	pop hl
 .next
 	ld de, $10
@@ -2605,6 +2684,38 @@ Fw_Remap:
 	ld a, c
 	cp 32
 	jp c, .p2
+	; この マップの 歩く かも しれない 人（Fw_SpriteWalksOnMap）の 絵が 2つめの 表（$80〜）に のこる なら、前の 場所の ままには しない
+	; （2つめの 表には 歩きの 絵が ないので、その 人が 歩くと 主人公の 絵・文字の 絵に なる）。ぜんぶ 読む ほうへ
+	ld c, 0
+.ck
+	ld hl, wUsedSprites
+	ld b, 0
+	add hl, bc
+	add hl, bc
+	ld a, [hl]
+	and a
+	jr z, .ckdone
+	ld d, a
+	ld hl, FW_RES
+	add hl, bc
+	call Fw_Rd2
+	cp $80
+	jr c, .cknext
+	push bc
+	ld a, d
+	call Fw_SpriteWalksOnMap
+	jr nc, .ckpop
+	pop bc
+	and a                             ; キャリーなし ＝ 入らない（ぜんぶ 読む）
+	ret
+.ckpop
+	pop bc
+.cknext
+	inc c
+	ld a, c
+	cp 32
+	jr c, .ck
+.ckdone
 	; 3：書く
 	ld de, wUsedSprites
 	ld c, 0
@@ -2939,10 +3050,16 @@ SECTION "follow queue only steps", ROMX[$54c8], BANK[$01]
 ;     スプライトを NPCMON_SPRITE＋表の 番号（$a3〜。使われて いない 番号）に、色を その ポケモンの 色に する
 ;   ・GetMonSprite で NPCMON_SPRITE〜 の 絵は、表の ポケモンの 連れ歩きの アイコン（12タイル・歩く 絵）を かえす
 DEF NPCMON_SPRITE EQU $a3
+DEF NPCMON_FILL_BANK EQU $7e       ; あなを うめた 絵（edition251_crystal.asm の ミュウツー・ミュウも ここ）
+DEF NPCMON_FILL_ADDR EQU $4600
+SECTION "follow npc mon gfx", ROMX[NPCMON_FILL_ADDR], BANK[NPCMON_FILL_BANK]
+	INCBIN "gfxdata/follow_icon/npcmon.bin"
+NpcMonFillEnd:
 
 SECTION "follow npc mons", ROMX[$7d80], BANK[FW_BANK]
 INCLUDE "src/npcmon_data.inc"
 	ASSERT NPCMON_SPRITE + NPCMON_COUNT <= $e0
+	ASSERT NpcMonFillEnd - NPCMON_FILL_ADDR == (NPCMON_COUNT + 2) * 384   ; ＋ 251匹版の ミュウツー・ミュウ（ED_NPCMON_FILL は 34 × 384 を 前提）
 
 Fw_NpcMons:
 	ld hl, wMapObjects + $10          ; 1番め（0 は 主人公）
@@ -3075,17 +3192,29 @@ Fw_IsNpcMon:
 	ret
 
 ; GetMonSprite から（e ＝ NPCMON_SPRITE〜）：de ＝ 絵、b ＝ バンク、c ＝ 12、l ＝ WALKING_SPRITE、h ＝ 0、carry
+; 絵は 連れ歩きの 絵の あなを 色1 で うめた もの（NPCMON_FILL_BANK、NpcMonSlots の 順に 384バイト。tools/follow_gen.py →
+; gfxdata/follow_icon/npcmon.bin）。npcmon には 連れ歩きの 白い したじきを かさねられないので、あなから 後ろが すけて いた
 Fw_NpcMonSprite:
 	ld a, e
 	sub NPCMON_SPRITE
-	ld e, a
-	ld d, 0
-	ld hl, NpcMonSlots
+	ld l, a
+	ld h, 0
+	ld e, l
+	ld d, h
+	add hl, hl
+	add hl, de                        ; 3 × 番号
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl                        ; 384 × 番号
+	ld de, NPCMON_FILL_ADDR
 	add hl, de
-	add hl, de
-	ld e, [hl]
-	dec e                             ; 種類 − 1 ＝ 連れ歩きの 絵の 番号
-	call Fw_IndexToGfx
+	ld e, l
+	ld d, h
+	ld b, NPCMON_FILL_BANK
 	ld c, 12
 	ld l, 1                           ; WALKING_SPRITE
 	ld h, 0
@@ -3105,6 +3234,10 @@ F1_NpcMonStand:
 	jr F1_NpcMonIdle
 F1_NpcMonBounce:
 	ld a, [bc]
+	cp $34                            ; 251匹そろう版の ミュウツー・ミュウ（連れ歩きの 絵。edition251_crystal.asm の
+	jr z, F1_NpcMonIdle               ; ED_SPRITE_MEWTWO・ED_SPRITE_MEW）も 上向き（後ろ姿）と かえず 2コマに
+	cp $44                            ; （シロガネやまの ミュウツーが 上下に キョロキョロ して いた）。どちらも 元の
+	jr z, F1_NpcMonIdle               ; ゲームの マップでは 使われて いない 絵
 	sub NPCMON_SPRITE
 	cp NPCMON_COUNT
 	jp nc, $4590                      ; SetFacingBounce
@@ -3149,3 +3282,264 @@ F5_ArrangeTail:
 	pop af
 	ldh [$ff70], a
 	ret
+
+;---------------------------------------------------------------------
+; そらをとぶ の アニメの アイコン（FlyFromAnim・FlyToAnim）
+; 絵は 手持ちと 同じ 1匹ごとの アイコン（minis）なのに、色が 元の 決まった 色（PAL_OW_RED ＝ オレンジ）の まま で、
+; 手持ちの 画面では 白に 見える 穴（外と つながって いない 色0）から 背景が 透けて いた（ストライクの かま など）。
+; ・色：手持ちと 同じ 色（ふつう／色ちがい）を 7本目（連れ歩きの 色）に 書き、アイコンの 4枚の パレットを 7 に。
+; ・穴：連れ歩きと 同じ 白い したじき（mask.bin の 正面 止まり・歩き 8タイル）を VRAM バンク0 の タイル $64〜$6b に
+;   置き、アイコンの 後ろに 白（OBJ パレット5 の 色1）で かさねる（wFwMaskOK ＝ 0 の マップでは したじき なし）。
+; ・とんだ あと（FlyToAnim の おわり）は、7本目と 連れ歩きの したじきを 先頭の ポケモンに もどす
+;   （FlyFromAnim の あとは マップが かわるので 読みなおされる）。
+DEF FLY_TILE            EQU $84       ; FIELDMOVE_FLY（アイコンの 絵 8タイル）
+DEF FLY_wCurPartyMon    EQU $d0c9
+DEF FLY_wFrameCounter   EQU $cf58
+DEF FLY_wCurSpriteOAMAddr EQU $c3b5
+DEF FLY_MASK_TILE       EQU $64
+DEF FLY_wJumptableIndex EQU $cf57
+
+SECTION "fly frame hook from", ROMX[$4b26], BANK[$23]
+	call Fly_FrameStub
+SECTION "fly frame hook to", ROMX[$4b72], BANK[$23]
+	call Fly_FrameStub
+SECTION "fly end hook to", ROMX[$4b7e], BANK[$23]
+	call Fly_EndStub
+SECTION "fly stubs", ROMX[$7fec], BANK[$23]
+Fly_FrameStub:
+	call $4bc8                        ; FlyFunction_FrameTimer
+	ld hl, Fw_FlyFrame
+	ld a, FW_BANK
+	rst $08
+	ret
+Fly_EndStub:
+	call $4b82                        ; .RestorePlayerSprite_DespawnLeaves
+	ld hl, Fw_FlyEnd
+	ld a, FW_BANK
+	rst $08
+	ret
+
+SECTION "follow fly", ROMX[$7600], BANK[FW_BANK]   ; 空き（$5d5f〜$7bff）
+; まい フレーム（DoNextFrameForAllSprites の あと、DelayFrame の 前）
+Fw_FlyFrame:
+	; はじめの 1回だけ 色と したじきを 読む（wJumptableIndex の ビット0 を しるしに。FlyFunction_InitGFX が 0 に し、
+	; アニメの ループは ビット7（おわり）しか 見ない）
+	ld hl, FLY_wJumptableIndex
+	bit 0, [hl]
+	jr nz, .oam
+	set 0, [hl]
+	call Fw_FlyPal
+	call Fw_FlyMask
+.oam
+	; したじきを 置けない（wFwMaskOK ＝ 0）ときは、足す 所を いっぱい（$a0）に して 足さない
+	fw_wram2
+	ld a, [wFwMaskOK]
+	ld e, a
+	fw_wram_back
+	ld a, e
+	and a
+	ld a, [FLY_wCurSpriteOAMAddr]
+	ld c, a                           ; 使って いる OAM の おわり
+	ld e, a                           ; したじきを 足す 所
+	jr nz, .ok
+	ld e, $a0
+.ok
+	; アイコンの 4枚（タイル $84〜$8b・VRAM バンク0）を パレット7 に し、したじきを 後ろに 足す
+	ld hl, $c400
+.loop
+	ld a, l
+	cp c
+	ret nc
+	inc l
+	inc l
+	ld a, [hli]                       ; タイル
+	sub FLY_TILE
+	cp 8
+	jr nc, .next
+	ld b, a                           ; 0〜7
+	ld a, [hl]
+	and %11111000
+	or 7
+	ld [hl], a                        ; パレット7（バンク0）
+	and %11100000
+	or 5                              ; したじき：VRAM バンク0・パレット5（白）
+	ld d, a
+	ld a, e
+	cp $a0
+	jr nc, .next                      ; OAM が いっぱい
+	push hl
+	dec l
+	dec l
+	ld a, [hld]                       ; X
+	ld l, e
+	inc l
+	ld [hl], a
+	pop hl
+	push hl
+	dec l
+	dec l
+	dec l
+	ld a, [hl]                        ; Y
+	ld l, e
+	ld [hli], a
+	inc l
+	ld a, b
+	add FLY_MASK_TILE
+	ld [hli], a
+	ld [hl], d
+	inc l
+	ld e, l
+	pop hl
+.next
+	inc l                             ; つぎの 1枚（hl は 属性の 所）
+	jr .loop
+
+; とぶ ポケモン（wCurPartyMon）の 色 → 7本目（wOBPals1・wOBPals2）の 色1・色2・くろ
+Fw_FlyPal:
+	ld a, [FLY_wCurPartyMon]
+	ld e, a
+	ld d, 0
+	ld hl, wPartySpecies
+	add hl, de
+	ld a, [hl]
+	ld l, a
+	ld h, 0
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	ld de, FW_PokemonPalettes
+	add hl, de
+	push hl
+	call Fw_FlyIsShiny
+	pop hl
+	jr nz, .read
+	ld de, 4
+	add hl, de
+.read
+	call .byte
+	ld c, a
+	call .byte
+	ld b, a
+	call .byte
+	ld e, a
+	call .byte
+	ld d, a
+	ld hl, FW_wOBPals1 + FW_OWN_PAL * 8
+	call .put
+	ld hl, FW_wOBPals2 + FW_OWN_PAL * 8
+	call .put
+	ld a, 1
+	ldh [FW_hCGBPalUpdate2], a
+	ret
+.put
+	ldh a, [$ff70]
+	push af
+	ld a, 5
+	ldh [$ff70], a
+	inc hl
+	inc hl
+	ld [hl], c
+	inc hl
+	ld [hl], b
+	inc hl
+	ld [hl], e
+	inc hl
+	ld [hl], d
+	inc hl
+	xor a
+	ld [hli], a
+	ld [hl], a
+	pop af
+	ldh [$ff70], a
+	ret
+.byte
+	ld a, FW_POKEPALS_BANK
+	push hl
+	push bc
+	push de
+	call FW_GetFarByte2
+	pop de
+	pop bc
+	pop hl
+	inc hl
+	ret
+
+; wCurPartyMon の DVs が 色ちがい なら z（Fw_IsShiny と 同じ 計算）
+Fw_FlyIsShiny:
+	ld a, [FLY_wCurPartyMon]
+	ld hl, wPartyMon1 + $15
+	ld de, 48
+	and a
+	jr z, .got
+.add
+	add hl, de
+	dec a
+	jr nz, .add
+.got
+	ld a, [hli]
+	ld c, a
+	ld a, [hl]
+	cp $aa
+	ret nz
+	ld a, c
+	and $0f
+	cp $0a
+	ret nz
+	bit 5, c
+	jr z, .no
+	xor a
+	ret
+.no
+	or 1
+	ret
+
+; したじき：mask.bin の 正面 止まり（0〜3）・歩き（12〜15）を タイル $64〜$67・$68〜$6b に
+Fw_FlyMask:
+	fw_wram2
+	ld a, [wFwMaskOK]
+	ld e, a
+	fw_wram_back
+	ld a, e
+	and a
+	ret z
+	ld a, [FLY_wCurPartyMon]
+	ld e, a
+	ld d, 0
+	ld hl, wPartySpecies
+	add hl, de
+	ld a, [hl]
+	cp FW_EGG
+	ret z
+	dec a
+	ld e, a                           ; 絵の 番号 ＝ 種類 − 1
+	ld d, 0
+	call Fw_IndexToGfx
+	ld a, b
+	add $67 - FW_GFX_BANK
+	ld b, a
+	ldh a, [$ff4f]
+	push af
+	xor a
+	ldh [$ff4f], a
+	push bc
+	push de
+	ld hl, $8000 + FLY_MASK_TILE * 16
+	ld c, 4
+	call FW_Get2bpp
+	pop de
+	pop bc
+	ld hl, 12 * 16
+	add hl, de
+	ld d, h
+	ld e, l
+	ld hl, $8000 + (FLY_MASK_TILE + 4) * 16
+	ld c, 4
+	call FW_Get2bpp
+	pop af
+	ldh [$ff4f], a
+	ret
+
+; FlyToAnim の おわり：7本目と 連れ歩きの したじきを 先頭の ポケモンに もどす
+Fw_FlyEnd:
+	call Fw_OwnPalNow
+	jp Fw_ReloadMask

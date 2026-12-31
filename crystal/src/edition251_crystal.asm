@@ -132,6 +132,12 @@ DEF ED_RefreshSprites  EQU $4159      ; バンク$05
 DEF ED_ATTR_BANK       EQU $25
 DEF ED_OWSPRITES       EQU $4727      ; OverworldSprites（バンク$05。6バイトずつ）
 
+; 44ばんどうろの 釣り：テッポウオは 元の クリスタルでは 野生に いない（テッポウオの 釣りの グループ（12）を 使う マップが
+; なく、44ばんどうろの むれ（FISHSWARM_REMORAID）も 電話で 起きない）。金・銀と 同じく 44ばんどうろを テッポウオの
+; グループ（すごいつりざおで 10%。ほかは 元の いけ（4）と 同じ）に する。ずかんの 釣りの 場所は src/fishnest251_crystal.asm
+SECTION "ed251 route44 fishgroup", ROMX[$461b], BANK[$25]   ; MapHeader の 9バイトめ
+	db 12
+
 DEF ED_MEWTWO  EQU 0                  ; wEdFlags の ビット
 DEF ED_MEW     EQU 1
 DEF ED_OMANYTE EQU 2
@@ -140,12 +146,15 @@ DEF ED_KABUTO  EQU 3
 ; 絵：連れ歩きの 絵（24タイル。歩く 絵も ある）を そのまま 使う。番号は マップで 使われていない もの
 DEF ED_SPRITE_MEWTWO   EQU $34        ; SPRITE_SURFING_PIKACHU（クリスタルでは 使われていない）
 DEF ED_SPRITE_MEW      EQU $44        ; SPRITE_CAL
+; 絵の あな（白い 所）を 色1 で うめた もの（follow_crystal.asm の マップに いる ポケモンの アイコンと 同じ。バンク $7e の $4600 から
+; NpcMonSlots の 34匹の あとに ミュウツー・ミュウ。tools/follow_gen.py → gfxdata/follow_icon/npcmon.bin）
+DEF ED_NPCMON_FILL EQU $4600 + 34 * 384
 SECTION "ed251 sprite mewtwo", ROMX[ED_OWSPRITES + (ED_SPRITE_MEWTWO - 1) * 6], BANK[$05]
-	dw $6280                          ; 連れ歩きの 絵 149（バンク$63）
-	db 12 * 16, $63, WALKING_SPRITE, PAL_OW_SILVER
+	dw ED_NPCMON_FILL                 ; ミュウツー
+	db 12 * 16, $7e, WALKING_SPRITE, PAL_OW_SILVER
 SECTION "ed251 sprite mew", ROMX[ED_OWSPRITES + (ED_SPRITE_MEW - 1) * 6], BANK[$05]
-	dw $6400                          ; 連れ歩きの 絵 150
-	db 12 * 16, $63, WALKING_SPRITE, PAL_OW_PINK
+	dw ED_NPCMON_FILL + 384           ; ミュウ
+	db 12 * 16, $7e, WALKING_SPRITE, PAL_OW_PINK
 ; グレンじまは 外の マップ（グループ 6 の 絵の 表）なので 使わない SPRITE_TEACHER（歩く 絵）を ミュウに かえる
 SECTION "ed251 cinnabar sprites", ROMX[$4522 + 12], BANK[$05]
 	db ED_SPRITE_MEW
