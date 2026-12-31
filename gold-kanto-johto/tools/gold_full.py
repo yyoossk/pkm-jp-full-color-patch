@@ -221,6 +221,7 @@ _l144 = []; gold_p144.apply(g, _l144); print('\n'.join(_l144))
 _l145 = []; gold_p145.apply(g, _l145); print('\n'.join(_l145))
 import gold_p148; _l148 = []; gold_p148.apply(g, _l148); print('\n'.join(_l148))   # 第148弾：戦闘中の 窓の 下の 状態の 字
 import gold_p149; _l149 = []; gold_p149.apply(g, _l149); print('\n'.join(_l149))   # 第149弾：もらう ポケモン・タマゴを ボックスへ
+import gold_k181; _lk181 = []; gold_k181.apply(g, _lk181); print('\n'.join(_lk181))   # 金銀用キット 1.8.1：そらをとぶの アイコン・カモネギ
 import gold_textwrap
 _lw = []; gold_textwrap.apply(g, _lw); print('\n'.join(_lw))
 s = (sum(g) - g[0x14E] - g[0x14F]) & 0xFFFF; g[0x14E] = s >> 8; g[0x14F] = s & 0xFF
