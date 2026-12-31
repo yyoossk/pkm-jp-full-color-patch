@@ -13,6 +13,9 @@
 ;     返す ときの しらべ（ReturnShuckie）で マニアの ツボツボと 分かるように する。
 ;   ・そのまま（元の ゲームと 同じ）：キキョウの ポケモンセンターの トゲピーの タマゴ（タマゴは ボックスに おくる しくみが ない）、
 ;     35ばんどうろの ゲートの ランディの オニスズメ（手紙を もたせて 手持ちに 入れる）、育て屋の ひきとり、ゲームの 中の こうかん。
+;   ・givepoke で ボックスに おくった ときの もちもの（元の ゲームの バグ）：元の ゲームは「もちもの なし（0）」なら 書かず、
+;     書く ときも SRAM を 開いて いないので、ボックスの 1匹めの もちものが 前の 戦闘の 相手の もちもの（LoadEnemyMon が
+;     wOTPartyMon から 入れた もの）の ままに なって いた（わざマシン など）。SRAM を 開いて いつも 書く（$03:$6591）。
 ;   ・このパッチで 足した くれる人（カントーの 御三家・251匹そろう版の 化石・ウツギ博士）は、もともと ボックスへ おくれる。
 ; 日本版の スクリプト命令： farsjump $04, ifequal $06, iffalse $08, callasm $0e, special $0f, givepoke $2d
 
@@ -29,6 +32,7 @@ DEF GB_wDailyFlags1  EQU $d92e      ; ビット5 ＝ きょう シャッキー�
 DEF GB_SHUCKLE       EQU $d5
 DEF GB_BERRY         EQU $ad
 DEF GB_SP_SHUCKLE    EQU $4a        ; special GiveShuckle
+DEF GB_wCurItem      EQU $cffc
 
 ; readvar / ifequal の 所（6バイト）を こちらへ
 MACRO gb_site ; 名前, バンク, readvar の 場所, いっぱいの ときの 場所, 番号（スタブの 場所 $4800＋番号×16）
@@ -116,13 +120,11 @@ GB_RoomCheck:
 	ld [GB_wScriptVar], a
 	ret
 
-; ボックスの 1匹め（シャッキー）の おやの ID ＝ マニア（00518 ＝ $0206）・もちもの きのみ、きょう もらった しるし
-;   （givepoke の ボックスへ おくる ほうは、もちものを SRAM を 開かずに 書くので 入らない。ここで 書く）
+; ボックスの 1匹め（シャッキー）の おやの ID ＝ マニア（00518 ＝ $0206）、きょう もらった しるし
+;   （もちもの きのみ は givepoke が 書く。GB_BoxItem）
 GB_ShuckleBox:
 	ld a, 1
 	call GB_OpenSRAM
-	ld a, GB_BERRY
-	ld [GB_sBoxMon1Item], a
 	ld hl, GB_sBoxMon1ID
 	ld a, $02
 	ld [hli], a
@@ -133,3 +135,18 @@ GB_ShuckleBox:
 	ld a, 1
 	ld [GB_wScriptVar], a
 	ret
+
+; givepoke で ボックスへ おくった とき：ボックスの 1匹めの もちもの ＝ wCurItem（なし も 書く）
+GB_BoxItem:
+	ld a, 1
+	call GB_OpenSRAM
+	ld a, [GB_wCurItem]
+	ld [GB_sBoxMon1Item], a
+	jp GB_CloseSRAM
+
+; GivePoke の「ld a, [wCurItem] / and a / jr z / ld a, [wCurItem] / ld [sBoxMon1Item], a」（12バイト）
+SECTION "giftbox givepoke item site", ROMX[$6591], BANK[$03]
+	ld hl, GB_BoxItem
+	ld a, GB_BANK
+	rst $08                            ; FarCall
+	ds 6, $00                          ; nop

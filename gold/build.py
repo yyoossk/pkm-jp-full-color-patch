@@ -62,8 +62,8 @@ FILES=[
 # 251ひき そろう版：野生・ショップ・ずかんの 文字の ファイルを かえて、edition251_gold.asm を 足す
 FILES251=[{'src/wild_gold.asm':'src/wild251_gold.asm','src/masterball.asm':'src/masterball251.asm',
            'src/dexinfo_gold.asm':'src/dexinfo251_gold.asm'}.get(f,f) for f in FILES]+['src/edition251_gold.asm']
-EXPECT={'kin.gbc':0x6E06C143,'kin60.gbc':0x91FCCA4A,   # Ver.1.8.0
-        'kin251.gbc':0xD0BE0041,'kin251_60.gbc':0x8F7E8AED}   # 251ひき そろう版
+EXPECT={'kin.gbc':0x01E374FD,'kin60.gbc':0x423031DA,   # Ver.1.8.1
+        'kin251.gbc':0x80C0BE44,'kin251_60.gbc':0xE305DB67}   # 251ひき そろう版
 def run(*a):
     r=subprocess.run(a,capture_output=True,text=True)
     if r.returncode: print(r.stdout,r.stderr); sys.exit(1)

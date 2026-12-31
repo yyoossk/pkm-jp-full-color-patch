@@ -1,11 +1,11 @@
-ポケットモンスター金 追加機能パッチ　ソース（Ver.1.8.0）
+ポケットモンスター金 追加機能パッチ　ソース（Ver.1.8.1）
 ==============================================
 
-このフォルダで python3 build.py を 実行すると、Ver.1.8.0 の ROM が できます。
-  ・kin.gbc（通常版）　CRC32 6E06C143
-  ・kin60.gbc（60fps版）CRC32 91FCCA4A
-  ・kin251.gbc（251ひき そろう版の 通常版）　CRC32 D0BE0041
-  ・kin251_60.gbc（251ひき そろう版の 60fps版）CRC32 8F7E8AED
+このフォルダで python3 build.py を 実行すると、Ver.1.8.1 の ROM が できます。
+  ・kin.gbc（通常版）　CRC32 01E374FD
+  ・kin60.gbc（60fps版）CRC32 423031DA
+  ・kin251.gbc（251ひき そろう版の 通常版）　CRC32 80C0BE44
+  ・kin251_60.gbc（251ひき そろう版の 60fps版）CRC32 E305DB67
     251ひき そろう版：野生（src/wild251_gold.asm）・ショップ（src/masterball251.asm）・ずかんの 文字（src/dexinfo251_gold.asm）を
     かえて、src/edition251_gold.asm を 足す（build.py の FILES251）。ふつうの 版の ROM は かわらない。
     ・野生：その 版で 出ない ポケモンを、ほかの 2つの 版と 同じ マップ・枠・レベルに（朝・昼に 足して 夜は 元の まま など）。
@@ -17,6 +17,19 @@
     ・殿堂入りの あと：アルフの いせきの けんきゅうじょで オムナイト・カブト（Lv30）、シロガネやまの おくに ミュウツー（Lv70）、
       グレンじまに ミュウ（Lv50）。しるしは wEdFlags（$d7a3）。
     ・コガネデパート 4F で しんかの いし 6つ・おうじゃのしるし を 2100円で 売る。
+  （Ver.1.8.1 で 直した もの（クリスタル追加機能パッチ Ver.1.8.1 の 分）：
+    ・ボックスへ おくった ポケモンの もちもの（元の ゲームの バグ）：GivePoke（$03:$6591 の 12バイト）を GB_BoxItem（SRAM を
+      開いて wCurItem を いつも sBoxMon1Item に）。前の 戦闘の 相手の もちものに なって いた。src/giftbox.asm
+    ・そらをとぶ の アイコン：src/follow_fly.inc（$23:$4bc3・$4c0f・$4c1b → バンク$7d）。手持ちと 同じ 色を OBJ パレット7 に、
+      連れ歩きの 白い したじき（Fw_LoadMask）を 後ろに。hCGBPalUpdate は 立てない（Fw_OwnPalHW・Fw_OwnPalQuiet）。
+      はじめの フレームは OAM を パレット7 に してから 色を 書く（VBlank を まつ 間に 前の OAM が 写って 1コマ オレンジに なった）。
+    ・カモネギの 連れ歩きの 横・後ろの 色：tools/follow_gen.py の PIXFIX（gfxdata/follow_icon/082.2bpp・mask.bin）。
+    ・マップに いる ポケモンの アイコンの 穴：穴を 色1 で うめた 絵（gfxdata/follow_icon/npcmon.bin、バンク$7c）を
+      Fw_NpcMonSprite が 読む。251ひき版の ミュウツー・ミュウも（edition251_gold.asm の ED_NPCMON_FILL）。
+    ・251ひき版の ミュウツー・ミュウが 上下に 向きを かえる：F1_Bounce（バンク1 $7fe3 に うつした）で $34・$44 も 2コマに。
+    ・金では 起きない もの：テッポウオ（44ばんどうろは もともと テッポウオの 釣り）・つながりで 入った あとの 歩く 人の 絵
+      （142組の うち 歩いて 入れる 117組で、マップの 歩く 人の 絵が ぜんぶ 止まり・歩き とも 正しかった。env/test/gold/t_conn_all.py）。
+    Ver.1.8.0 の リリースは 通常版 6E06C143・60fps版 91FCCA4A・251ひき D0BE0041・251ひき 60fps 8F7E8AED）
   （Ver.1.8.0 で 足した もの（クリスタル追加機能パッチ Ver.1.8.0 と 同じ）：
     ・src/giftbox.asm：手持ちが いっぱいでも、もらえる ポケモンを いまの ボックスへ（ボックスも 30匹 なら 元の とおり もらえない）。
       「readvar VAR_PARTYCOUNT / ifequal PARTY_LENGTH」（1c 01 06 06 lo hi）の 6バイトを farsjump に して、

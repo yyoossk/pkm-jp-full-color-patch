@@ -26,6 +26,8 @@ INCLUDE "src/charmap_jp.inc"
 DEF FW_BANK            EQU $79
 DEF FW_SPRITE          EQU $e2       ; 使われていない スプライトの 番号（GetMonSprite の $e0・$e1 の 次）
 DEF NPCMON_SPRITE       EQU $a3       ; 人の ポケモン（$a3〜。使われて いない 番号。follow_npcmon.inc）
+DEF NPCMON_FILL_BANK    EQU $7c       ; あなを うめた 絵（edition251_gold.asm の ミュウツー・ミュウも ここ）
+DEF NPCMON_FILL_ADDR    EQU $4000
 DEF FW_GFX_BANK        EQU $60
 DEF FW_PER_BANK        EQU 42
 DEF FW_TYPE            EQU 3         ; OBJECTTYPE_3
@@ -245,12 +247,20 @@ F1_InitSprites:
 	fw_farcall FW_BANK, Fw_Underlay
 	ret
 ; はねる 動き（OBJECT_ACTION_BOUNCE）：人の ポケモンは 連れ歩きと 同じ 止まって いる ときの 動きに
-;   （元は 下向き と 上向き を かえる。アイコンの 上向きは 後ろ姿）
+;   （元は 下向き と 上向き を かえる。アイコンの 上向きは 後ろ姿）。251匹そろう版の ミュウツー・ミュウ（連れ歩きの 絵。
+;   edition251_gold.asm の ED_SPRITE_MEWTWO $34・ED_SPRITE_MEW $44。元の 金の マップでは 使われて いない 絵）も 同じに
+;   （シロガネやまの ミュウツーが 上下に キョロキョロ して いた）。バンク1 の 空き（$7fe3〜）
+SECTION "follow action bounce code", ROMX[$7fe3], BANK[$01]
 F1_Bounce:
 	ld a, [bc]
+	cp $34
+	jr z, .idle
+	cp $44
+	jr z, .idle
 	sub NPCMON_SPRITE
 	cp NPCMON_COUNT
 	jp nc, FW_SetFacingBounce
+.idle
 	fw_farcall FW_BANK, Fw_NpcMonIdle
 	ret
 SECTION "follow action bounce", ROMX[$4460 + 10 * 4], BANK[$01]
@@ -887,6 +897,20 @@ Fw_OwnPalToPals1:
 	ld hl, FW_wOBPals1 + FW_OWN_PAL * 8
 	jp Fw_PutOwnPal
 
+; そらをとぶ の あと：7本目（wOBPals1・wOBPals2）を 先頭の ポケモンの 色に して、画面の 7本目にだけ 書く
+;   （hCGBPalUpdate を 立てると wBGPals2 も 写るが、とぶ アニメの 間は wBGPals2 が 画面の 色と ちがい、地面の 色が かわった）
+Fw_OwnPalQuiet::
+	ld a, [wPartyCount]
+	and a
+	ret z
+	call Fw_FaceClass
+	ld [wFwLoadedFace], a
+	ld hl, FW_wOBPals1 + FW_OWN_PAL * 8
+	call Fw_PutOwnPal
+	ld hl, FW_wOBPals2 + FW_OWN_PAL * 8
+	call Fw_PutOwnPal
+	jr Fw_OwnPalHW
+
 ; 先頭が かわった とき：7本目（wOBPals1・wOBPals2）を 書いて 画面に
 Fw_OwnPalNow:
 	ld a, [wPartyCount]
@@ -902,6 +926,7 @@ Fw_OwnPalNow:
 	ldh [FW_hCGBPalUpdate2], a
 	; 画面の 色にも すぐ 書く（hCGBPalUpdate は ほかの 転送が ある と おくれて、前の 色の まま 新しい 絵が 見えた）。
 	; VBlank を まって OCPD に 8バイト
+Fw_OwnPalHW::
 	ldh a, [$ff40]
 	bit 7, a
 	ret z                             ; 画面が きえて いる
@@ -1072,3 +1097,9 @@ INCLUDE "src/follow_gold_update.inc"
 INCLUDE "src/follow_talk.inc"
 INCLUDE "src/follow_npcmon.inc"
 INCLUDE "src/follow_data.inc"
+
+SECTION "follow npc mon gfx", ROMX[NPCMON_FILL_ADDR], BANK[NPCMON_FILL_BANK]
+	INCBIN "gfxdata/follow_icon/npcmon.bin"
+NpcMonFillEnd::
+
+INCLUDE "src/follow_fly.inc"

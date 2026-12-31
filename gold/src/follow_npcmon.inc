@@ -12,6 +12,7 @@
 
 INCLUDE "src/npcmon_data.inc"
 	ASSERT NPCMON_SPRITE + NPCMON_COUNT <= $e0
+	ASSERT NpcMonFillEnd - NPCMON_FILL_ADDR == (NPCMON_COUNT + 2) * 384   ; ＋ 251匹版の ミュウツー・ミュウ（ED_NPCMON_FILL）
 
 DEF NPCMON_EMOTE EQU $d0          ; PAL_NPC_EMOTE（MAPOBJ_COLOR の 上4ビット）
 
@@ -164,6 +165,9 @@ Fw_NpcMonFit:
 	jr Fw_NpcMonFit
 
 ; GetMonSprite から（e ＝ NPCMON_SPRITE〜）：de ＝ 絵、b ＝ バンク、c ＝ 12、carry
+; 絵は 連れ歩きの 絵の あな（白い したじき mask.bin の 所）を 色1 で うめた もの（NPCMON_FILL_BANK、NpcMonSlots の 順に
+; 384バイト。tools/follow_gen.py → gfxdata/follow_icon/npcmon.bin）。マップに いる ポケモンには 連れ歩きの 白い したじきを
+; かさねられない（したじきの VRAM は 連れ歩き 1匹ぶん）ので、あなから 後ろ（うずまきじまの 暗い 水辺 など）が すけて いた
 Fw_NpcMonSprite:
 	ld a, e
 	sub NPCMON_SPRITE
@@ -171,14 +175,24 @@ Fw_NpcMonSprite:
 	jr c, .ok
 	xor a
 .ok
-	ld e, a
-	ld d, 0
-	ld hl, NpcMonSlots
+	ld l, a
+	ld h, 0
+	ld e, l
+	ld d, h
+	add hl, hl
+	add hl, de                        ; 3 × 番号
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl
+	add hl, hl                        ; 384 × 番号
+	ld de, NPCMON_FILL_ADDR
 	add hl, de
-	add hl, de
-	ld e, [hl]
-	dec e                             ; 種類 − 1 ＝ 連れ歩きの 絵の 番号
-	call Fw_IndexToGfx
+	ld e, l
+	ld d, h
+	ld b, NPCMON_FILL_BANK
 	ld c, 12
 	scf
 	ret
