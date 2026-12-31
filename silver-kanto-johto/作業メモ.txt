@@ -591,3 +591,17 @@
 ・テスト：test/tnick.py ROM 出力 1 160（フシギダネ・まひ・マスターボール → ニックネーム）、test/tlearn.py ROM 出力 "W.U.A..."
   （レベル9・経験値 559 → レベル10 つるのムチ。W で はい・いいえが 出るまで 進めて learn.st）。
   戦闘中 窓が 出る 1コマ目に 8行目の 字（「はい」）だけ 先に 出る（クリスタル版 キットと 同じ）。
+
+■ 第149弾（Ver.1.4.10） phases/phase_zzzzzzzzzzzzzzzzzzzz_k149.py ＋ src/giftbox_silver.asm（$A1、$C7 に GB47_Given）
+・もらう ポケモン・タマゴを、手持ちが いっぱいなら ボックスへ（キットの giftbox.asm を 銀の 番地に：wScriptVar $D165・wPartyCount $D9E8・
+  wPartyMons $D9F0・OT $DB10・ニックネーム $DB34・wEggMon $DC3C（ニックネーム $DC30・OT $DC36）・一時 置き場 wOTPartyCount $DCC6／wOTPartyMons $DCCE、
+  sBoxCount $AD10（SRAM バンク1、JP の ボックスは 30匹）、OpenSRAM $309D・CloseSRAM $30AD・CopyBytes $30D6・AddNTimes $315F・PrintText $0F30）。
+・手持ちの 確かめ（1C 01 06 06）21か所：$13:$4969（マサキ）・$13:$5DC1〜$5EDA（コガネの 景品 6）・$22:$5864（バルキー）・$22:$6856（トゲピー）・
+  $27/$EB:$755F/$7588/$75B1・$C7:$7C91〜$7D84（第59弾 カントーの 景品 6）。変えない：$22:$6DEB（メールの ポケモン）。
+  入口（farsjump）：$13:$7FE6・$22:$7FCD・$27:$7FFC・$EB:$7FFC・$C7。※ $13:$7FF8 は ウツギはかせの 入口（前の 弾）なので 重ねない。
+・トゲピーの タマゴ $22:$685C（callstd は 銀では $0D、receivetogepiegg ＝ $2A）、育て屋 $05:$71D0（DayCare_GiveEgg $72CA）・$05:$71EE（$728B）。
+・化石 $63/$F6/$F9:$44AA/$44C4/$44DE。もらえたか $C7:$736C・$C7:$75FC。ウツギはかせの ボール $13:$658C/$65CE/$660A（もらった あと $6685）、文 $6E:$6F2E。
+・タマムシマンションの イーブイは 銀では 第57弾の 道（$A1:$43F5 → $C7:$738E・$736C・$733C）で キットの 不具合は ない。
+・ボックスへ 送られた ポケモン（givepoke）は ボックスの 先頭に 入る（ゲームの もとの 作り）。タマゴ（キットの GB_BoxAppend）は 最後に。
+・テスト：test/tgift.py ROM 場面 手持ちの数 ボックスの数 出力 [回数]（egg・dc・fossil・prize（コガネ）・kprize（タマムシ）・elm）。
+  ウツギはかせの ボールは 研究所に 入ると はかせの 話が 始まるので ハーネスでは 試して いない。
