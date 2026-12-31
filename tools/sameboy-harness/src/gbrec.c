@@ -4,7 +4,7 @@
 #include <string.h>
 #include <Core/gb.h>
 static GB_gameboy_t *gb; static int wlo=-1,whi=-1; static FILE*wlog;
-static bool wcb(GB_gameboy_t*g,uint16_t a,uint8_t d){ if(a>=wlo&&a<=whi&&wlog){ fprintf(wlog,"%04x %02x pc=%04x bank=%02x\n",a,d,g->pc,g->mbc_rom_bank); } return true; }
+static bool wcb(GB_gameboy_t*g,uint16_t a,uint8_t d){ if(a>=wlo&&a<=whi&&wlog){ fprintf(wlog,"%04x %02x pc=%04x bank=%02x vbk=%d\n",a,d,g->pc,g->mbc_rom_bank,g->cgb_vram_bank); } return true; }
  static uint32_t px[256*224]; static int vbl;
 static FILE *vrec=NULL, *arec=NULL;
 static void vblank(GB_gameboy_t *g, GB_vblank_type_t t){ vbl=1;

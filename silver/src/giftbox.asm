@@ -23,6 +23,7 @@ DEF GB_sBoxMon1Item  EQU $ad31
 DEF GB_sBoxMon1ID    EQU $ad36
 DEF GB_BOX_SIZE      EQU 30
 DEF GB_wDailyFlags1  EQU $d92e      ; ビット5 ＝ きょう シャッキーを もらった
+DEF GB_wCurItem      EQU $cffc
 
 ; readvar / ifequal の 所（6バイト）を こちらへ
 MACRO gb_site ; 名前, バンク, readvar の 場所, いっぱいの ときの 場所, 番号（スタブの 場所 $7b00＋番号×16）
@@ -127,3 +128,23 @@ SECTION "giftbox shuckle site", ROMX[$7614], BANK[$2d]
 	db $04, GB_BANK
 	dw GB_ShuckleStub
 	db $00, $00
+
+; givepoke で ボックスへ おくった とき の もちもの（元の ゲームの バグ。Ver.1.8.1）
+;   手持ちが いっぱいの givepoke は LoadEnemyMon → SendMonIntoBox で ボックスに 入れる。wBattleMode ＝ 0 の LoadEnemyMon は
+;   トレーナーの あつかいで、もちものを wOTPartyMon（前に 戦った 相手の 手持ち）から とって くる。そのあと GivePoke は
+;   「wCurItem が 0 なら 書かない」うえ、書く ときも SRAM を 開いて いないので、ボックスの 1匹めの もちものが 前の 相手の
+;   もちもの（わざマシン25 など）の ままに なって いた。GivePoke の
+;   「ld a,[wCurItem] / and a / jr z / ld a,[wCurItem] / ld [sBoxMon1Item],a」（$03:$6591、12バイト）を FarCall に して、
+;   SRAM を 開いて wCurItem（0 も）を 書く。
+SECTION "giftbox givepoke item site", ROMX[$6591], BANK[$03]
+	ld hl, GB_BoxItem
+	ld a, GB_BANK
+	rst $08                            ; FarCall
+	ds 6, $00                          ; nop
+SECTION "giftbox box item", ROMX[$7cc0], BANK[GB_BANK]
+GB_BoxItem:
+	ld a, 1
+	call GB_OpenSRAM
+	ld a, [GB_wCurItem]
+	ld [GB_sBoxMon1Item], a
+	jp GB_CloseSRAM

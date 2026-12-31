@@ -355,18 +355,40 @@ MapSign_Init:
 	ld hl, MS_BUF + 20
 	call .shift
 
-	ld a, 1
-	ldh [rVBK_], a
+	; バンク1 には MapSign_VPut1 で 1バイトずつ 書く（VRAM の バンクを 1 に した まま 割りこみが 入ると、VBlank の
+	; 絵の 転送（Serve2bppRequest。そらをとぶで 着いた あとの 人の 絵 など）が バンク1 の 文字の 絵に 書かれて、札の 字が
+	; くずれて いた。Ver.1.8.1）
 	; わくの 絵（14タイル）を バンク1 の $60〜 に
+	; 色0 の ますは 人の 絵が 透けて 見える（BG の 前に 出す しるしは 色1〜3 だけに きく）ので、色0 を 同じ 色の 色1 に して 書く
+	; （札の 下を 人が 歩くと 字の 所に 人の 絵が 見えて いた。Ver.1.8.1）。下の バイト |= 上の バイトの 反転
 	ld hl, $9000 + MS_SIGN * 16
 	ld de, MapSign_FrameGFX
-	ld b, 14 * 16
+	ld b, 14 * 8
 .frame_gfx
-	ld a, [de]
 	inc de
-	call .VPut
+	ld a, [de]                        ; 上の バイト
+	dec de
+	cpl
+	ld c, a
+	ld a, [de]
+	or c
+	call MapSign_VPut1
+	inc de
+	ld a, [de]
+	call MapSign_VPut1
+	inc de
 	dec b
 	jr nz, .frame_gfx
+	; 空白（$7f）の 絵も バンク1 に（色1 で ぬる。$9000 ＋ $7f × 16）
+	ld hl, $9000 + $7f * 16
+	ld b, 8
+.blank
+	ld a, $ff
+	call MapSign_VPut1
+	xor a
+	call MapSign_VPut1
+	dec b
+	jr nz, .blank
 	; 文字の 絵を バンク1 に
 	ld de, MS_BUF
 	ld b, 40
@@ -400,8 +422,11 @@ MapSign_Init:
 	call MS_GetFarByte
 	pop hl
 	inc de
-	call .VPut
-	call .VPut
+	push af
+	ld a, $ff                         ; 下の バイト（地は 色1、字は 色3）
+	call MapSign_VPut1
+	pop af
+	call MapSign_VPut1
 	dec c
 	jr nz, .glyph_row
 	pop de
@@ -417,7 +442,7 @@ MapSign_Init:
 	ld c, 20
 .attr
 	ld a, MS_ATTR
-	call .VPut
+	call MapSign_VPut1
 	dec c
 	jr nz, .attr
 	ld de, 32 - 20
@@ -560,6 +585,25 @@ MapSign_VPut:
 	jr nz, .wait
 	pop af
 	ld [hli], a
+	ei
+	ret
+
+; a を バンク1 の [hl+] へ（割りこみを とめて バンクを 1 に し、書いたら 0 に もどす）
+MapSign_VPut1:
+	push af
+	di
+	ld a, 1
+	ldh [rVBK_], a
+.wait
+	ldh a, [rSTAT_]
+	and 2
+	jr nz, .wait
+	pop af
+	ld [hli], a
+	push af
+	xor a
+	ldh [rVBK_], a
+	pop af
 	ei
 	ret
 

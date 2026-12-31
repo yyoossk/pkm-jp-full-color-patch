@@ -885,6 +885,7 @@ Fw_LoadMapObjects:
 	; その 前に 作って いないと、つながりを こえた とき 連れ歩きが 1フレーム きえた。
 	; （金銀は 連れ歩きが いつも 1番 なので、クリスタルの ように 空きを コールバックの あとで 決めなくて よい）
 	call Fw_MapLoad
+	call Fw_NpcMonConn
 	call Fw_MakeStruct
 	ld a, 2                           ; MAPCALLBACK_OBJECTS
 	call FW_RunMapCallback
@@ -1938,13 +1939,16 @@ SECTION "follow queue only steps", ROMX[$5467], BANK[$01]
 ; （タウロス＝ミルタンク、ファイヤー＝鳥、ガーディ＝やけたとうの 3びき・ニャース など）。クリスタルの 1.7.0 の 機能を 銀に した もの。
 ;   ・人の 絵の 表を 作る とき（AddMapSprites）、wMapObjects の 人の スプライト・場所が 表（NpcMonTable）に あれば、
 ;     スプライトを NPCMON_SPRITE＋表の 番号（$a3〜。使われて いない 番号）に、色を その ポケモンの 色（FollowerPals の 上4ビット）に する
-;   ・GetMonSprite で NPCMON_SPRITE〜 の 絵は、表の ポケモンの アイコン（元の ポケモンの 絵と 同じ 8タイル）を かえす
+;   ・GetMonSprite で NPCMON_SPRITE〜 の 絵は、表の ポケモンの 手持ちの アイコン（gfxdata/minis.2bpp と 同じ 絵。元の 絵と
+;     同じ 8タイル）で、白く 見える 所（連れ歩きの 白い したじきの 所）を 色1 で うめた 絵（gfxdata/npcmon_silver.bin。Ver.1.8.1。
+;     Ver.1.8.0 までは 元の ゲームの アイコンで、白い 所から 背景が 透けて いた）
 ;   ・外の マップは マップの グループごとの 決まった 表（OutdoorSprites）で 絵を 決める ので、表に ある 元の 絵を 新しい 絵に かえる
 ;     （同じ 8タイル なので VRAM の 場所も かわらない）
 ;   金銀は 人の 絵の VRAM が いっぱいで、クリスタルの ように 向きの ある 連れ歩きの 絵（12タイル）は 入らないので、
-;   元と 同じ アイコンの 絵（2コマで はねる 動きも 元の まま）に した。
+;   アイコンの 2コマ（はねる 動きも 元の まま）に した。
 DEF NPCMON_SPRITE EQU $a3
 DEF NPCMON_wUsedSprites EQU $d04f
+DEF FW_Request2bpp EQU $0de7
 
 ; GetMonSprite の .Icon（$05:$42b1 の push hl / sub SPRITE_POKEMON）
 SECTION "npcmon getmonsprite hook", ROMX[$42b1], BANK[$05]
@@ -1966,16 +1970,19 @@ F5_NpcMonIcon:                        ; a ＝ スプライト（$80〜$df）
 	sub $80                           ; SPRITE_POKEMON
 	jp $42b4                          ; 元の つづき（SpriteMons から ポケモンを 読む）
 .npc
+	; 手持ちの アイコン（連れ歩きの 正面と 同じ 絵）で、白く 見える 所を 色1 で うめた 絵（gfxdata/npcmon_silver.bin。Ver.1.8.1）
 	sub NPCMON_SPRITE
-	add a
-	ld e, a
-	ld d, 0
-	ld hl, NpcMonSlots
+	ld d, a
+	ld e, 0                           ; 1匹 256バイト
+	ld hl, NpcMonGfx
 	add hl, de
-	ld a, FW_BANK
-	call FW_GetFarByte2               ; a ＝ 種類
+	ld d, h
+	ld e, l
+	ld b, BANK(NpcMonGfx)
+	ld c, 8
 	pop hl
-	jp $42c7                          ; .Mon（a ＝ 種類 の アイコン）
+	scf
+	ret
 F5_NpcMonPre:
 	fw_farcall FW_BANK, Fw_NpcMons
 	jp $2d1f                          ; GetMapEnvironment
@@ -2125,3 +2132,233 @@ Fw_NpcMonOutdoor:
 	dec c
 	jr nz, .obj
 	ret
+
+;---------------------------------------------------------------------
+; そらをとぶ の アイコン（Ver.1.8.1。クリスタルの 1.8.1 の 直しを 銀に した もの）
+;   とび立つ・着く アニメ（FlyFromAnim・FlyToAnim。バンク $23）の アイコンは 手持ちと 同じ 絵（GetSpeciesIcon。タイル $84〜$8b）
+;   なのに、色が 元の 決まった 色（パレット0 の 赤）の ままで、手持ちの 画面では 白く 見える 穴（色0）から 背景が 透けて いた。
+;   ・FlyFunction_InitGFX の farcall GetSpeciesIcon（$23:$4c5a）を Fw_FlyIcon に：アイコンを 読んだ あと、飛ぶ ポケモン
+;     （wCurPartyMon）を いっとき 連れ歩きの ポケモンに して、連れ歩きの 絵と 白い したじき（VRAM バンク1）・7本目の 色（手持ちと
+;     同じ。色ちがいも）を 読む（アニメの 間 連れ歩きは 出て いない）。
+;   ・アニメの ループの callfar DoNextFrameForAllSprites（$23:$4bbd・$4c09）を Fw_FlyFrame に：アイコンの OAM を
+;     連れ歩きの 正面の 絵（止まり $66〜$69・歩き $e6〜$e9。手持ちの アイコンの 1コマめ・2コマめと 同じ 絵）・バンク1・7本目に
+;     かえ、後ろに 白い したじき（パレット5）を 足す。アニメが おわったら（wJumptableIndex の ビット7）連れ歩きの 絵と 色を
+;     先頭の ポケモンに もどす。
+SECTION "fly icon hook", ROMX[$4c5a], BANK[$23]
+	fw_farcall FW_BANK, Fw_FlyIcon
+SECTION "fly from frame hook", ROMX[$4bbd], BANK[$23]
+	fw_farcall FW_BANK, Fw_FlyFrame
+SECTION "fly to frame hook", ROMX[$4c09], BANK[$23]
+	fw_farcall FW_BANK, Fw_FlyFrame
+
+DEF FW_FLY_TILE   EQU $84               ; FIELDMOVE_FLY
+DEF FW_wJumptableIndex  EQU $ce57
+DEF FW_wFrameCounter    EQU $ce58
+DEF FW_wCurSpriteOAMAddr EQU $c5bd
+
+SECTION "fly icon", ROMX[$7000], BANK[FW_BANK]
+Fw_FlyIcon:
+	fw_farcall $23, $669a              ; GetSpeciesIcon（e ＝ FIELDMOVE_FLY）
+	ldh a, [hCGB]
+	and a
+	ret z
+	ld a, [wFwSlot]
+	push af
+	ld a, [wFwBall]
+	push af
+	xor a
+	ld [wFwBall], a
+	ld [wFwLoadedFace], a             ; 正面の 色
+	ld a, [FW_wCurPartyMon]
+	inc a
+	ld [wFwSlot], a                   ; 1〜6 ＝ その 手持ち
+	call Fw_GetLead
+	jr c, .restore
+	call Fw_LoadGfx
+	ld hl, FW_wOBPals1 + FW_OWN_PAL * 8
+	call Fw_PutOwnPal
+	ld hl, FW_wOBPals2 + FW_OWN_PAL * 8
+	call Fw_PutOwnPal
+	ld a, 1
+	ldh [FW_hCGBPalUpdate2], a
+.restore
+	pop af
+	ld [wFwBall], a
+	pop af
+	ld [wFwSlot], a
+	ret
+
+Fw_FlyFrame:
+	fw_farcall $23, $4fc0              ; DoNextFrameForAllSprites
+	ldh a, [hCGB]
+	and a
+	ret z
+	ld a, [FW_wJumptableIndex]
+	bit 7, a
+	jr nz, .end                       ; 着いた（FlyToAnim）
+	ld a, [FW_wFrameCounter]
+	and a
+	jr z, .end                        ; この あと FlyFunction_FrameTimer が おわりに する（FlyFromAnim）
+	ld a, [FW_wCurSpriteOAMAddr]
+	ld c, a                           ; おわり（したじきを 足す 所）
+	ld hl, wShadowOAM
+.loop
+	ld a, l
+	cp c
+	ret nc
+	inc l
+	inc l
+	ld a, [hl]                        ; タイル
+	sub FW_FLY_TILE
+	cp 8
+	jr nc, .next
+	; a ＝ 0〜3 1コマめ（止まり）、4〜7 2コマめ（歩き）
+	ld b, a                           ; したじきの タイル：0〜3 → $00〜$03、4〜7 → $0c〜$0f
+	cp 4
+	jr c, .st
+	add FW_TILE + $80 - 4 - FW_TILE
+	ld d, a
+	ld a, b
+	add $0c - 4
+	ld b, a
+	ld a, d
+.st
+	add FW_TILE
+	ld [hli], a
+	ld a, [hl]
+	and %11100000
+	or %00001000 | FW_OWN_PAL
+	ld [hl], a
+	; したじき（OAM が あいて いれば）
+	ld a, c
+	cp $a0
+	jr nc, .skipmask
+	push hl
+	ld e, c
+	ld d, HIGH(wShadowOAM)
+	dec l
+	dec l
+	dec l
+	ld a, [hli]                       ; Y
+	ld [de], a
+	inc e
+	ld a, [hli]                       ; X
+	ld [de], a
+	inc e
+	ld a, b
+	ld [de], a
+	inc e
+	inc l
+	ld a, [hl]
+	and %11100000
+	or %00001000 | FW_MASK_PAL
+	ld [de], a
+	inc e
+	ld c, e
+	pop hl
+.skipmask
+	inc l
+	jr .loop2
+.next
+	inc l
+	inc l
+.loop2
+	jr .loop
+
+.end
+	; 連れ歩きの 絵と 色を 先頭の ポケモンに もどす
+	ld a, [wPartyCount]
+	and a
+	ret z
+	call Fw_GetLead
+	call nc, Fw_LoadGfx
+	jp Fw_OwnPalNow
+
+SECTION "npcmon conn", ROMX[$7a00], BANK[FW_BANK]
+; となりの マップへ 歩いて 入った とき（つながり）は 人の 絵の 表（wUsedSprites）を 作りなおさない（元の ゲームの まま）ので、
+; マップの 人の ポケモンが 元の 絵（タウロス など）の まま 出て いた。マップの 人を 書きかえ（Fw_NpcMons）、表に 元の 絵が
+; あれば 新しい 絵に かえて、その VRAM の 場所に 新しい 絵を 読む（Request2bpp）。ワープで 入った ときは 表を 作る とき
+; （AddMapSprites）に もう かえて あるので 何も しない（Ver.1.8.1）。
+Fw_NpcMonConn:
+	ldh a, [$ffa1]                    ; hMapEntryMethod
+	cp $f7                            ; MAPSETUP_CONNECTION だけ（ほかは 表を 作る とき に かえて ある。画面が きえて いる 間に
+	ret nz                            ; Request2bpp を 呼ぶと おわらない）
+	call Fw_NpcMons
+	ld hl, wMapObjects + $20 + MAPOBJ_SPRITE
+	ld c, 14
+.obj
+	ld a, [hl]
+	sub NPCMON_SPRITE
+	cp NPCMON_COUNT
+	jr nc, .next
+	push hl
+	push bc
+	ld b, a                           ; 番号
+	ld hl, NpcMonTable
+.row
+	ld a, [hl]
+	and a
+	jr z, .done
+	inc hl
+	inc hl
+	inc hl
+	ld a, [hli]
+	cp b
+	jr nz, .row
+	dec hl
+	dec hl
+	dec hl
+	dec hl
+	ld e, [hl]                        ; 元の 絵
+	ld hl, NPCMON_wUsedSprites
+	ld c, 12
+.find
+	ld a, [hl]
+	cp e
+	jr z, .found
+	inc hl
+	inc hl
+	dec c
+	jr nz, .find
+	jr .done
+.found
+	ld a, b
+	add NPCMON_SPRITE
+	ld [hli], a                       ; 新しい 絵
+	ld a, [hl]                        ; VRAM の タイル
+	swap a
+	ld l, a
+	and $0f
+	add HIGH($8000)
+	ld h, a
+	ld a, l
+	and $f0
+	ld l, a                           ; hl ＝ $8000 ＋ タイル × 16
+	ld d, b
+	ld e, 0
+	push hl
+	ld hl, NpcMonGfx
+	add hl, de
+	ld d, h
+	ld e, l
+	pop hl
+	ld b, BANK(NpcMonGfx)
+	ld c, 8
+	call FW_Request2bpp
+.done
+	pop bc
+	pop hl
+.next
+	ld de, $10
+	add hl, de
+	dec c
+	jr nz, .obj
+	ret
+
+; マップに いる ポケモンの 絵（tools/npcmon_icons_silver.py で 作る。npcmon_data.inc の NpcMonSlots の 順）
+SECTION "npcmon gfx", ROMX[$4000], BANK[$70]
+NpcMonGfx:
+	INCBIN "gfxdata/npcmon_silver.bin"
+.end
+	ASSERT .end - NpcMonGfx == NPCMON_COUNT * 256
+

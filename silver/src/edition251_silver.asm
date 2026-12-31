@@ -160,12 +160,19 @@ DEF ED_KABUTO  EQU 3
 ; 絵：連れ歩きの 絵（24タイル。歩く 絵も ある）を そのまま 使う。番号は マップで 使われていない もの
 DEF ED_SPRITE_MEWTWO   EQU $34        ; SPRITE_SURFING_PIKACHU（銀の マップでは 使われていない）
 DEF ED_SPRITE_MEW      EQU $44        ; SPRITE_CAL
+; 絵は 連れ歩きの 絵 149・150 の、白い したじきの 所（色0。暗い シロガネやまで 背景が 透けて いた）を 色1 で うめた もの
+; （tools/npcmon_icons_silver.py が 作る gfxdata/npcmon251_silver.bin。バンク $70 の マップの ポケモンの 絵の あと。Ver.1.8.1）
 SECTION "ed251 sprite mewtwo", ROMX[ED_OWSPRITES + (ED_SPRITE_MEWTWO - 1) * 6], BANK[$05]
-	dw $6280                          ; 連れ歩きの 絵 149（バンク$53）
-	db 12 * 16, $53, WALKING_SPRITE, PAL_OW_PINK
+	dw EdMewtwoGfx
+	db 12 * 16, BANK(EdMewtwoGfx), WALKING_SPRITE, PAL_OW_PINK
 SECTION "ed251 sprite mew", ROMX[ED_OWSPRITES + (ED_SPRITE_MEW - 1) * 6], BANK[$05]
-	dw $6400                          ; 連れ歩きの 絵 150
-	db 12 * 16, $53, WALKING_SPRITE, PAL_OW_PINK
+	dw EdMewGfx
+	db 12 * 16, BANK(EdMewGfx), WALKING_SPRITE, PAL_OW_PINK
+SECTION "ed251 mewtwo mew gfx", ROMX[$6400], BANK[$70]
+EdMewtwoGfx:
+	INCBIN "gfxdata/npcmon251_silver.bin", 0, 384
+EdMewGfx:
+	INCBIN "gfxdata/npcmon251_silver.bin", 384, 384
 ; グレンじまは 外の マップ（グループ 6 の 絵の 表 $05:$46b3）なので 使わない SPRITE_TEACHER（歩く 絵）を ミュウに かえる
 SECTION "ed251 cinnabar sprites", ROMX[$46b3], BANK[$05]
 	db ED_SPRITE_MEW
