@@ -19,4 +19,4 @@ for k in seq:
     if k=='y': g.wait(6); sh(); continue
     g.press(k,4,20)
 sh()
-sheet(ps,os.environ.get('OUT','/tmp/w142/fly_%s.png'%os.path.basename(rom))); t.done()
+sheet(ps,os.environ.get('OUT','/tmp/w142/fly_%s.png'%os.path.basename(rom))); t.g.cmd('minsp'); print('MINSP', t.g.line()); t.done()

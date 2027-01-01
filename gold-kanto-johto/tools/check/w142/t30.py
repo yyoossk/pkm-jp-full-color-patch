@@ -23,4 +23,4 @@ for k in seq:
     if k == 'x': sh(); continue
     g.down(k); g.wait(14); g.up(k); g.wait(24)
 for i in range(4): g.wait(10); sh()
-sheet(ps, '/tmp/w148/lm_%s.png' % tag); t.done()
+sheet(ps, '/tmp/w148/lm_%s.png' % tag); t.g.cmd('minsp'); print('MINSP', t.g.line()); t.done()
